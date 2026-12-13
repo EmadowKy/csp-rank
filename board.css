@@ -272,4 +272,13 @@ dialog p{margin-top:14px;color:#565d74;line-height:1.8}
  .scroll:not(.people) th.c-school{background:#f7f8fc;z-index:3}
  .scroll{max-height:max(330px,calc(100dvh - 480px))}
 }
+.vpLink{background:var(--violet);color:white;padding:8px 15px;border-radius:8px;font-weight:600;white-space:nowrap}
+.vpLink:hover{background:#4937c2;text-decoration:none}
+#comparison{grid-column:1/-1;display:flex;gap:17px;flex-wrap:wrap;align-items:center;padding:14px 20px;background:#f0eeff;border-color:#dbd6ff}
+#comparison strong,#comparison a{color:var(--violet)}
+#comparison a{margin-left:auto;font-weight:600}
+#comparison small{color:var(--mute)}
+@media(max-width:945px){.top .brand span{display:none}.actions{gap:10px}}
+@media(max-width:710px){.top{flex-wrap:wrap;height:auto;padding:11px 0;gap:10px}.actions{width:100%;justify-content:space-between;gap:6px}.vpLink{padding:7px 10px}.top .brand span{display:inline;border:0;padding:0;margin-left:auto}.top .brand{width:100%}.status{margin-right:auto}}
+@media(max-width:410px){.actions{font-size:11px}.vpLink{padding:7px}.status:before{margin-right:4px}.toggle{gap:4px}.top .brand span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

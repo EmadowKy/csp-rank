@@ -1,0 +1,110 @@
+a:hover{text-decoration:none;color:var(--violet)}
+h3,h4{margin:0}
+header .brand{flex-wrap:wrap}
+button:disabled{opacity:.5}
+button.primary{padding:0 19px;height:37px;border-radius:8px;font-weight:600;color:white;font-size:14px}
+button.primary:enabled:hover{background:#4834be;color:white}
+#landing{max-width:1000px;width:94%;margin:clamp(30px,7vh,92px) auto}
+.intro{display:grid;grid-template-columns:1fr 1fr;overflow:hidden;box-shadow:0 10px 52px #38347508}
+.ready,.brief{padding:clamp(22px,3.8vw,54px)}
+.eyebrow{font:700 14px/1.6 Consolas,monospace;color:var(--violet);letter-spacing:2px}
+.ready h2{font-size:34px;letter-spacing:-1px;margin:7px 0}
+.ready p,.brief p,#mode,small,#saved,.hint{color:var(--mute)}
+.form{display:grid;gap:15px;margin:28px 0 24px}
+.form label{font-size:13px;font-weight:600}
+.form input,.form select{display:block;width:100%;background:white;height:40px;border:1px solid #dfe2ee;border-radius:8px;margin-top:6px;padding:0 11px;font-weight:400}
+#start{width:100%;height:45px;font-size:15px}
+.fine{font-size:12px;line-height:1.8;margin-top:14px}
+.brief{background:linear-gradient(150deg,#f1efff,#fcfcff)}
+.brief h3{font-size:18px}
+.pill{font-size:12px;font-weight:600;color:var(--violet);background:#e8e5ff;border-radius:6px;padding:4px 9px}
+#catalog{margin:18px 0 26px}
+.catalogRow{display:flex;gap:14px;align-items:center;padding:16px 0;border-bottom:1px solid #dedff1;font-size:15px;font-weight:600}
+.catalogRow em,#nav em{color:var(--violet);font:700 16px Consolas,monospace}
+.catalogRow small{margin-left:auto;font-weight:400}
+.callout{padding:18px 20px;border:1px solid #dedbf8;background:#ffffffa0;border-radius:12px}
+.callout p{margin-top:6px;font-size:13px;line-height:1.8}
+#session{margin:18px auto 30px;display:block}
+.bar,.timing,.toolbar,.buttons,.total,.result,.caseRow{display:flex;align-items:center;gap:14px}
+.bar{padding:12px 20px;font-size:13px;flex-wrap:wrap}
+.bar small,#saved{font-size:12px}
+.timing strong{font:700 23px Consolas,monospace;color:var(--violet)}
+.timing strong.urgent,#warning,.error{color:#ae3c26}
+#warning{text-align:center;padding:10px;background:#fff3de}
+.total{border-left:1px solid var(--line);margin-left:5px;padding-left:22px;gap:5px;color:var(--mute)}
+.total b{color:var(--ink);font-size:20px}
+.stretch{flex:1}
+#rank{color:var(--violet);font-weight:600}
+#nav{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:14px 0}
+#nav button{font-size:14px;background:white;border-radius:10px;padding:12px 15px;border:1px solid var(--line);justify-content:start;font-weight:600}
+#nav .current{border-color:var(--violet);background:var(--tint);color:var(--violet)}
+#nav span{margin-left:auto;font:600 14px "Segoe UI";color:#8b90a9}
+#nav span.done,.good{color:var(--green)}
+.panes{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);gap:16px;align-items:start}
+#problem,#workbench{height:max(570px,calc(100dvh - 260px));overflow:auto;scrollbar-width:thin}
+#problem{padding:24px 27px;font-size:15px;line-height:1.85;color:#353b50}
+#problem h2{color:var(--ink);font-size:22px}
+#problem h3{margin:23px 0 8px;font-size:16px;color:var(--ink);display:flex;align-items:center;gap:8px}
+#problem h3:before{content:"";width:3px;height:16px;background:var(--violet);border-radius:2px}
+#problem h4{margin-top:14px}
+#problem p{margin-bottom:10px;text-align:justify}
+#problem ul,#problem ol{padding-left:22px}
+#problem summary{color:var(--violet);font-size:13px}
+.formula,pre{border-radius:8px;background:#f5f6fb;padding:12px 14px;overflow-wrap:anywhere}
+.formula{margin:12px 0;text-align:center;font-family:Cambria,serif;font-size:16px}
+.meta{display:flex;gap:16px;color:var(--mute);font-size:13px;flex-wrap:wrap;margin:4px 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+pre{margin:5px 0 10px;white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
+#workbench{display:flex;flex-direction:column;overflow:hidden}
+.toolbar,.buttons{padding:13px 18px;flex:none;font-size:13px}
+.toolbar{border-bottom:1px solid var(--line)}
+.toolbar h3{font-size:15px}
+.buttons{border-top:1px solid var(--line)}
+#editor{flex:1;min-height:190px;overflow:auto}
+.cm-editor{height:100%;font-size:15px}
+.cm-editor .cm-scroller{font-family:Consolas,"Courier New",monospace;line-height:1.6;overflow:auto}
+.cm-editor.cm-focused{outline:none}
+.cm-editor .cm-gutters{border:0;background:#f8f9fc;color:#a1a6bc;padding:0 6px}
+.cm-editor .cm-activeLine,.cm-editor .cm-activeLineGutter{background:#f2f1fe}
+#output{border-top:1px solid var(--line);padding:16px 20px;font-size:13px;overflow:auto;max-height:35%;flex:none;min-height:78px}
+#output p{margin-top:6px}
+#output progress{display:block;width:100%;height:8px;margin-top:9px;accent-color:var(--violet)}
+.result{gap:9px;flex-wrap:wrap}
+.result strong{font-size:17px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:9px 0}
+.chips span{font:600 12px/1.6 Consolas,monospace;padding:3px 7px;color:#a14023;background:#fff0e8;border-radius:5px}
+.chips .ac{background:#def7ee;color:var(--green)}
+#close{font:25px Arial;color:var(--mute)}
+#content{max-height:73vh;overflow:auto}
+.caseRow{border-bottom:1px solid var(--line);padding:13px 1px;font-size:13px}
+.caseRow button{color:var(--violet)}
+#content .primary{margin-top:16px;width:100%}
+@media(max-width:1060px){#nav button{padding:10px;gap:5px;font-size:13px}.panes{gap:10px}#problem{padding:18px}#saved{display:none}}
+@media(max-width:860px){
+.intro,.panes{grid-template-columns:1fr}
+#nav button{flex-wrap:wrap;justify-content:center;padding:9px 3px;font-size:12px}
+#nav span{width:100%;margin:0}
+#problem{height:auto;max-height:55vh}
+#workbench{height:76vh;min-height:530px}
+.bar,.toolbar,.buttons{gap:9px;padding:10px 12px}
+.bar{display:grid;grid-template-columns:1fr auto;gap:5px 12px}
+.bar .total{border:0;padding:0;margin:0;justify-self:end}
+.bar #finish{height:30px;font-size:12px;padding:0 9px}
+.bar .stretch,#mode{display:none}
+.bar{justify-content:space-between}
+#nav{gap:4px}
+.top{height:auto;padding:10px 0;flex-wrap:wrap}
+}
+@media(max-width:540px){
+.actions{justify-content:space-between}
+#nav em{width:100%;font-size:13px}
+#nav button{font-size:11px}
+#nav span{font-size:12px}
+.buttons button{padding-inline:8px;font-size:12px}
+.buttons .plain{padding:0}
+.timing strong{font-size:18px}
+.timing{gap:5px}
+.total{padding-left:8px}
+#problem{font-size:14px}
+#session{margin-top:9px}
+#nav{margin:9px 0}
+}

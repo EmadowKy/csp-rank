@@ -6,8 +6,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://csp.rank.thusaac.com; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CSP 排行榜 · 第 44 次 CCF CSP 认证</title>
-<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./board.css?v=44.2">
-<script defer src="./board.js?v=44.2"></script>
+<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./board.css?v=44.3">
+<script defer src="./board.js?v=44.3"></script>
 </head>
 <body>
 <noscript>请启用 JavaScript 以加载排行榜。</noscript>
@@ -17,9 +17,11 @@
     <span class="status" id="status" role="status">正在连接</span>
     <label class="toggle"><input id="auto" type="checkbox" checked><span></span>自动刷新</label>
     <button id="sync" class="outline" title="从原榜刷新"><i data-i="refresh"></i><span>刷新</span></button>
+    <a class="vpLink" href="./vp.html">▷　VP 模拟</a>
   </div>
 </div></header>
 <main class="wrap">
+<div id="comparison" class="card" hidden></div>
 <div id="notice" hidden></div>
 <button id="showFilter" class="outline"><i data-i="filter"></i>筛选条件 <span id="active"></span><i data-i="down"></i></button>
 <aside class="card">

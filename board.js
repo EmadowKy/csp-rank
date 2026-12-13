@@ -45,6 +45,7 @@ function receive(d){
     return r;
   });
   schoolList=[...counts.entries()].sort((a,b)=>b[1]-a[1]);
+  compareVP();
   if(!$('choices').hidden) showSchools();
   schoolTags();
   display(false);
@@ -377,5 +378,23 @@ $('download').onclick=()=>{
   a.download='CSP44-'+({person:'个人榜',school:'学校榜',star:'我的关注'})[tab]+'-'+updated+'.csv';
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
+function compareVP(){
+  const id=new URLSearchParams(location.search).get('vp');
+  if(!id||!/^\d+$/.test(id))return;
+  const s=read('vp.s'+id,null);
+  if(!s||!Array.isArray(s.best))return;
+  const total=s.best.reduce((a,b)=>a+(Number(b)||0),0);
+  const position=rows=>fmt(1+rows.filter(r=>r.total>total).length);
+  const same=data.filter(r=>r.school===s.school);
+  const box=$('comparison');
+  box.hidden=false;
+  box.innerHTML='<strong>VP · '+escapeHTML(s.name)+'　'+total+' / 500</strong>'+
+    (data.length?'<span>模拟全榜第 <b>'+position(data)+'</b> 名</span>'+
+    (s.school?same.length?'<span>'+escapeHTML(s.school)+' 第 <b>'+position(same)+'</b> 名</span>':'<span>未匹配到该校</span>':'')+
+    '<small>同分并列，仅与原榜比较</small>':'<small>等待原榜数据后计算模拟名次</small>')+
+    '<a href="./vp.html">返回 VP ↗</a>';
+}
+window.addEventListener('storage',compareVP);
 display();
+compareVP();
 sync();

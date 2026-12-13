@@ -1,0 +1,241 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const ids=['sample','submit','upload'];
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
+const prefix='csp44.vp.';
+const initial='#include <bits/stdc++.h>\nusing namespace std;\n\nint main() {\n    ios::sync_with_stdio(false);\n    cin.tie(nullptr);\n\n    \n    return 0;\n}\n';
+const date=t=>new Date(t).toLocaleString('zh-CN',{hour12:false});
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(prefix+k))??d}catch{return d}};
+function save(k,v){
+ try{localStorage.setItem(prefix+k,JSON.stringify(v));return true}
+ catch{$('saved').textContent='未保存';$('warning').hidden=false;$('warning').textContent='浏览器存储不可用或已满。请先复制代码备份。';return false}
+}
+let state=null,idx=0,editor,active=null,cache=null,outputs=[],readonly=false,draft='';
+const score=s=>s.best.reduce((a,b)=>a+(b??0),0);
+const key=()=>state.id+'.'+idx;
+const current=()=>state&&get('current',null)===state.id;
+function persist(){if(!readonly)save('s'+state.id,state)}
+function modal(title,html){
+ $('caption').textContent=title;
+ $('content').innerHTML=html;
+ if(!$('modal').open)$('modal').showModal();
+}
+$('close').onclick=()=>$('modal').close();
+$('guide').onclick=()=>modal('本场评测说明',`
+ <p>4 小时内可多次提交，每题取最高分。只有点击“提交评测”才计分。时间到后锁定编辑，截止前提交且仍在运行的评测可完成，请保留页面。</p>
+ <p>题面根据第 44 次认证整理，测试点为自行编制。前三题逐点给分，后两题按子任务捆绑计分。组内出现错误时跳过该组剩余点。整数按空白分隔核对，第一题按绝对误差小于 10⁻⁶ 校验。</p>
+ <p>使用 Clang 22、C++17、-O2 和 wasm32-wasi。支持常用标准头文件及模拟的 bits/stdc++.h。指针与 long 为 32 位，部分 GNU 扩展及系统接口不可用。内存按线性内存上限限制，栈和运行速度与正式环境有差异。</p>
+ <p>时限仅计算每点程序运行耗时。浏览器放宽模式按题面 8 倍计时，严格模式按 1 倍计时。请保持页面在前台，避免设备休眠。模拟排名按高于你的成绩人数加一计算。</p>
+ <p>AC 正确 · WA 答案错误 · CE 编译失败 · TLE 超时 · RE 运行错误 · MLE 内存异常 · OLE 输出过多。代码在浏览器内运行，测试包仅做防误看处理。建议只运行自己信任的代码。</p>`);
+$('catalog').innerHTML=tasks.map((t,i)=>`<div class="catalogRow"><em>T${i+1}</em>${t.title}<small>${t.time/1000} s · ${t.mem} MB</small></div>`).join('');
+function landing(){
+ state=null;readonly=false;editor?.destroy();editor=null;
+ $('landing').hidden=false;$('session').hidden=true;
+ const last=get('prefs',{});
+ $('nick').value=last.name||'';$('uni').value=last.school||'';$('speed').value=last.factor||8;
+}
+$('start').onclick=()=>{
+ if(active)return;
+ const other=get('s'+get('current',0),null);
+ if(other&&!other.end&&Date.now()<other.due){openSession(other);return}
+ const now=Date.now(),prefs={name:$('nick').value.trim()||'我',school:$('uni').value.trim(),factor:+$('speed').value};
+ const s={...prefs,id:now,due:now+4*3600000,end:0,best:Array(5).fill(null),log:[],last:0};
+ if(!save('s'+now,s)||!save('current',now))return;
+ save('prefs',prefs);save('list',[now,...get('list',[])]);
+ openSession(s);
+};
+function openSession(s){
+ state=s;outputs=[];readonly=!!s.end||Date.now()>=s.due;
+ if(readonly&&!s.end){s.end=s.due;save('s'+s.id,s)}
+ $('landing').hidden=true;$('session').hidden=false;
+ $('mode').textContent='C++17 · 时限 × '+s.factor;
+ $('rank').href='./?vp='+s.id;
+ select(s.last||0);tick();
+}
+function nav(){
+ $('score').textContent=score(state);
+ $('nav').innerHTML=tasks.map((t,i)=>`<button data-id="${i}" class="${i===idx?'current':''}"><em>T${i+1}</em>${t.title}<span class="${state.best[i]===100?'done':''}">${state.best[i]??'—'}</span></button>`).join('');
+ $('finish').textContent=readonly?(current()?'再开一场':'返回当前场次'):'提前交卷';
+ $('finish').disabled=!!active;
+ $('stop').hidden=!active;
+ ids.forEach(id=>$(id).disabled=readonly||!!active);
+ $('saved').textContent=readonly?'已交卷 · 只读':'自动保存';
+}
+function mount(text){
+ editor?.destroy();
+ const k='draft.'+key();
+ draft=text;
+ editor=CppEditor.mount($('editor'),text,v=>{draft=v;if(!readonly&&save(k,v))$('saved').textContent='已保存'},readonly);
+}
+function select(i){
+ idx=i;
+ const t=tasks[idx],p=$('problem');
+ if(!readonly){state.last=i;persist()}
+ nav();
+ p.innerHTML=`<h2>T${idx+1} &nbsp;${t.title}</h2><div class="meta"><span>${t.time/1000} s / 点</span><span>${t.mem} MB</span><span>100 分</span><span>${t.groups.reduce((s,x)=>s+x[0],0)} 个测试点</span></div>${t.body}
+ <h3>输入与输出</h3><p>${t.io}</p><h3>数据范围与评分</h3><p>${t.rules}</p>`+
+ t.samples.map(([a,b],j)=>`<h3>样例 ${j+1}</h3><small>输入</small><pre>${esc(a)}</pre><small>输出</small><pre>${esc(b)}</pre>`).join('');
+ p.scrollTop=0;
+ mount(get('draft.'+key(),initial));
+ const last=state.log.find(x=>x.idx===idx);
+ $('output').innerHTML=outputs[idx]||(last?report(last):'<b>评测结果</b><p class="hint">先运行样例检查输入输出，再提交隐藏测试。每题保留最高分。</p>');
+}
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b&&+b.dataset.id!==idx)select(+b.dataset.id)};
+function tick(){
+ if(!state)return;
+ const sec=Math.max(0,Math.ceil((state.due-Date.now())/1000));
+ if(!readonly&&!sec)end(state.due);
+ $('phase').textContent=readonly?'已交卷':'剩余时间';
+ $('timer').classList.toggle('urgent',!readonly&&sec<600);
+ const n=readonly?Math.ceil((state.end-state.id)/1000):sec;
+ $('timer').textContent=[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':');
+}
+setInterval(tick,1000);
+function end(at){
+ if(readonly)return;
+ state.end=at;persist();readonly=true;select(idx);
+ if(!active)summary();
+}
+function summary(){
+ modal('本场成绩 · '+score(state)+' / 500',tasks.map((t,i)=>`<div class="caseRow">T${i+1}　${t.title}<span class="stretch"></span><b>${state.best[i]??'未提交'}</b></div>`).join('')+`<p>本场采用题面时限 × ${state.factor}，各题按最高分统计。</p><a class="primary" style="display:block;text-align:center;padding:10px;border-radius:9px;margin-top:15px" href="./?vp=${state.id}">查看模拟排名 ↗</a>`);
+}
+$('finish').onclick=()=>{
+ if(active)return;
+ if(readonly){
+   if(!current()){const s=get('s'+get('current',0),null);return s?openSession(s):landing()}
+   landing();return;
+ }
+ modal('确认提前交卷？','<p>交卷后不能继续提交。代码、成绩和提交记录将保留在本浏览器。</p><button id="yes" class="primary">确认交卷</button>');
+ $('yes').onclick=()=>{end(Date.now());tick()};
+};
+$('history').onclick=()=>{
+ const sessions=get('list',[]).map(id=>get('s'+id,null)).filter(Boolean);
+ modal('历史场次',sessions.map(s=>`<div class="caseRow"><span>${date(s.id)}<br>${esc(s.name)} · 时限 × ${s.factor}</span><span class="stretch"></span><b>${score(s)} 分</b><button data-view="${s.id}" ${active?'disabled':''}>${s.end||s.due<=Date.now()?'回看':'继续'}</button></div>`).join('')||'<p>暂无历史场次。</p>');
+ document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{$('modal').close();openSession(get('s'+b.dataset.view,null))});
+};
+$('log').onclick=()=>{
+ const logs=state.log.filter(x=>x.idx===idx);
+ modal('T'+(idx+1)+' · 提交记录',logs.map((x,j)=>`<div class="caseRow">${date(x.at)}<span class="stretch"></span><b>${x.ce?'CE':x.score+' 分'}</b><button data-show="${j}">详情</button></div>`).join('')||'<p>暂无提交记录。</p>');
+ document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{
+   const x=logs[b.dataset.show];
+   modal('提交详情',report(x)+(x.code?'<pre>'+esc(x.code)+'</pre>':''));
+ });
+};
+$('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(draft);$('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制',1300)}
+ catch{modal('请手动复制','<pre>'+esc(draft)+'</pre>')}
+};
+$('upload').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+ const f=$('file').files[0];$('file').value='';
+ if(!f||readonly)return;
+ if(f.size>131072)return modal('文件过大','<p>源码上限为 128 KiB。</p>');
+ const k=key(),s=await f.text();
+ if(k!==key()||readonly)return;
+ const apply=()=>{if(!readonly&&save('draft.'+k,s)){mount(s);$('modal').close()}};
+ if(get('draft.'+k,initial)===initial)apply();
+ else{modal('替换当前草稿？','<p>导入将覆盖编辑器内容，已经提交的记录会保留。</p><button id="yes" class="primary">导入并替换</button>');$('yes').onclick=apply}
+};
+
+function report(x){
+ if(x.ce)return '<strong class="error">CE · 编译失败</strong><pre>'+esc(x.ce)+'</pre>';
+ return `<div class="result"><strong class="${x.score===100?'good':''}">${x.score} / 100 分</strong><span class="hint">${x.idx<3?'按点得分':'按组得分'} · 最慢 ${x.ms} ms</span></div>
+ <div class="chips">${x.rows.map((r,i)=>`<span class="${r.v==='AC'?'ac':''}" title="第 ${r.at} 点 · ${r.ms} ms">${x.idx<3?'#'+(i+1):'组'+(i+1)} ${r.v} ${x.idx>=3?'+'+r.points:''}</span>`).join('')}</div>
+ <p class="hint">${date(x.at)} · 时限 × ${state.factor} · ${x.idx>=3?'组内首次失败后跳过余点。':''}自编数据，仅供练习。</p>`;
+}
+function message(job,html){
+ outputs[job.idx]=html;
+ if(idx===job.idx)$('output').innerHTML=html;
+}
+function stage(job,title,percent){
+ message(job,'<b>'+esc(title)+'</b><progress max="100" value="'+percent+'"></progress><p class="hint">请保持页面在前台。下载、编译时间不计入单点用时。</p>');
+}
+function worker(job,data){
+ return new Promise((resolve,reject)=>{
+   const w=new Worker('./judge.js?v=1');
+   let timer;
+   function done(value,error){
+     clearTimeout(timer);w.terminate();job.cancel=null;
+     if(error)reject(new Error(error));else resolve(value);
+   }
+   job.cancel=()=>done(null,'已取消，本次不计分。');
+   function timeout(ms,fn){clearTimeout(timer);timer=setTimeout(fn,ms)}
+   timeout(180000,()=>done(null,'编译或下载超时，请检查网络后重试。'));
+   w.onerror=e=>{e.preventDefault();done(null,'评测组件加载失败，请检查网络并刷新页面。')};
+   w.onmessage=({data:r})=>{
+     if(r.progress!==undefined)return stage(job,'正在加载或编译 C++17 · '+Math.round(r.progress)+'%',r.progress);
+     if(r.ready)return timeout(data.limit+180,()=>done({verdict:'TLE',ms:data.limit+1}));
+     if(r.ended)return timeout(20000,()=>done(null,'结果校验超时。'));
+     done(r,r.error);
+   };
+   w.postMessage(data);
+ });
+}
+function record(job,x){
+ const row={idx:job.idx,at:job.at,code:job.code,...x};
+ state.log.unshift(row);
+ if(!x.ce)state.best[job.idx]=Math.max(state.best[job.idx]??0,x.score);
+ if(!save('s'+state.id,state)){
+   for(const item of state.log.slice(15))delete item.code;
+   save('s'+state.id,state);
+ }
+ message(job,report(row));
+}
+async function run(sample){
+ tick();
+ if(readonly||active)return;
+ const code=draft;
+ if(!code.trim()||new TextEncoder().encode(code).length>131072)return modal('检查源码','<p>请输入非空的 C++ 源码，大小不超过 128 KiB。</p>');
+ const t=tasks[idx],job=active={idx,code,at:Date.now()},q=idx+1,limit=t.time*state.factor;
+ nav();
+ try{
+  if(!cache||cache.code!==code||cache.q!==q){
+    stage(job,'准备编译 · 首次加载约 29 MB',0);
+    const result=await worker(job,{code,q});
+    if(result.ce){
+      if(sample)message(job,report(result));else record(job,result);
+      return;
+    }
+    cache={code,q,artifact:result.artifact};
+  }
+  const artifact=cache.artifact;
+  if(sample){
+   let output='';
+   for(const [j,[input,ans]] of t.samples.entries()){
+     stage(job,'运行样例 '+(j+1)+' / '+t.samples.length,100*j/t.samples.length);
+     const r=await worker(job,{q,i:0,artifact,limit,input:input+'\n',ans});
+     output+='<b class="'+(r.verdict==='AC'?'good':'error')+'">样例 '+(j+1)+' · '+r.verdict+' · '+r.ms+' ms</b><pre>'+esc(r.output||'（无输出）')+'</pre>';
+   }
+   message(job,output);return;
+  }
+  const count=t.groups.reduce((s,[n])=>s+n,0);
+  let total=0,i=0,ms=0,rows=[];
+  for(const [g,[size,points]] of t.groups.entries()){
+   const begin=i;
+   let r;
+   for(let j=1;j<=size;j++){
+     i++;
+     stage(job,'T'+q+' · '+(q>=4?'第 '+(g+1)+' 组 · ':'')+'测试点 '+i+' / '+count+'　已得 '+total+' 分',100*(i-1)/count);
+     r=await worker(job,{q,i,artifact,limit});
+     ms=Math.max(ms,r.ms);
+     if(r.verdict!=='AC')break;
+   }
+   const got=r.verdict==='AC'?points:0;
+   rows.push({at:i,ms:r.ms,v:r.verdict,points:got});total+=got;i=begin+size;
+  }
+  record(job,{score:total,rows,ms});
+ }catch(e){message(job,'<b class="error">'+esc(e.message)+'</b><p>本次未计分，草稿已保留。</p>')}
+ finally{
+   active=null;nav();tick();
+   if(readonly)summary();
+ }
+}
+$('stop').onclick=()=>active?.cancel?.();
+$('sample').onclick=()=>run(true);
+$('submit').onclick=()=>run(false);
+window.addEventListener('beforeunload',e=>{if(active){e.preventDefault();e.returnValue=''}});
+window.addEventListener('storage',e=>{
+ if(e.key===prefix+'current'&&state&&!readonly){readonly=true;select(idx);$('warning').hidden=false;$('warning').textContent='另一标签页已开始新场次。请刷新后继续。'}
+});
+const existing=get('s'+get('current',0),null);
+if(existing)openSession(existing);else landing();
