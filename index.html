@@ -6,32 +6,17 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://csp.rank.thusaac.com; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CSP 排行榜 · 第 44 次 CCF CSP 认证</title>
-<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./board.css">
-<script defer src="./board.js"></script>
+<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./board.css?v=44.2">
+<script defer src="./board.js?v=44.2"></script>
 </head>
-<body class="locked">
-<div id="entry">
-  <div class="card access">
-    <div class="brand"><img src="./mark.svg" width="38" height="38" alt=""><h1>CSP 排行榜</h1></div>
-    <h2>第 44 次 CCF CSP 认证</h2>
-    <p>查看全榜和校内排名，按学校、总分或单题成绩筛选选手。</p>
-    <form id="connect" autocomplete="off">
-      <label class="name" for="pass">原榜链接或访问口令</label>
-      <input type="password" class="field" id="pass" required maxlength="1500" autocomplete="off" placeholder="粘贴原榜完整链接，或输入口令">
-      <p id="error" role="alert" hidden></p>
-      <button type="submit" class="primary" id="enter">查看排行榜</button>
-    </form>
-    <p class="privacy">口令仅发往 <a href="https://csp.rank.thusaac.com/" target="_blank" rel="noreferrer">csp.rank.thusaac.com ↗</a>，页面刷新后需重新输入。请勿将口令附在本站网址中。</p>
-    <noscript>请启用 JavaScript 以连接原榜。</noscript>
-  </div>
-</div>
+<body>
+<noscript>请启用 JavaScript 以加载排行榜。</noscript>
 <header><div class="wrap top">
   <div class="brand"><img src="./mark.svg" width="36" height="36" alt=""><h1>CSP 排行榜</h1><span>第 44 次 CCF CSP 认证</span></div>
   <div class="actions">
     <span class="status" id="status" role="status">正在连接</span>
     <label class="toggle"><input id="auto" type="checkbox" checked><span></span>自动刷新</label>
     <button id="sync" class="outline" title="从原榜刷新"><i data-i="refresh"></i><span>刷新</span></button>
-    <button id="exit" class="plain" title="清除当前页的口令与成绩">退出</button>
   </div>
 </div></header>
 <main class="wrap">

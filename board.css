@@ -272,20 +272,4 @@ dialog p{margin-top:14px;color:#565d74;line-height:1.8}
  .scroll:not(.people) th.c-school{background:#f7f8fc;z-index:3}
  .scroll{max-height:max(330px,calc(100dvh - 480px))}
 }
-.locked header,.locked main.wrap,body:not(.locked) #entry{display:none}
-#entry{display:grid;place-items:center;min-height:100dvh;padding:20px;background:radial-gradient(ellipse at 50% 35%,#e9e6ff,transparent 60%),var(--bg)}
-.access{max-width:442px;width:100%;padding:clamp(22px,5vw,38px);box-shadow:0 12px 42px #413aa10b}
-.access h2{margin:26px 0 6px;font-size:20px}
-.access p{color:#626981;line-height:1.75}
-.access form{margin:26px 0 22px}
-#pass,#enter{width:100%;height:44px;margin-top:10px;border-radius:9px;font-size:14px}
-#pass{color:var(--ink)}
-#enter{margin-top:16px;font-weight:600;color:white}
-#enter:enabled:hover{background:#4735c6}
-.access .privacy{font-size:12px;border-top:1px solid var(--line);padding-top:17px}
-.access a{color:var(--violet)}
-#error{margin-top:10px;font-size:13px;color:#b33b3b}
-@media(max-width:880px){.top .brand span{display:none}}
-@media(max-width:610px){.top{flex-wrap:wrap;height:auto;padding:12px 0;gap:10px}.actions{width:100%;gap:10px}.status{margin-right:auto}.top .brand span{display:inline;margin-left:auto}}
-@media(max-width:380px){.top .brand span{display:none}.actions{gap:6px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

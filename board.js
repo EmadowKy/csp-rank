@@ -59,16 +59,9 @@ function showStatus(failed=false){
   if(!updated&&failed)$('empty').textContent='暂无可用数据，请重试刷新。';
 }
 const source='https://csp.rank.thusaac.com';
-let access='',lastAttempt=0;
-function parseAccess(value){
-  const s=value.trim();
-  if(!s)return '';
-  if(!s.includes('://'))return s;
-  try{
-    const u=new URL(s);
-    return u.origin===source?(u.searchParams.get('password')||'').trim():'';
-  }catch{return ''}
-}
+// Public access code for the 44th CSP leaderboard.
+const publicCode='CSP44-261213';
+let lastAttempt=0;
 async function getJSON(path){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),25000);
@@ -81,11 +74,11 @@ async function getJSON(path){
     return await res.json();
   }finally{clearTimeout(timeout)}
 }
-async function request(key){
+async function request(){
   const config=await getJSON('config');
   if(!config.title?.includes('44')||config.ranklist?.problems?.length!==5||config.origins?.[0]?.id!==0)
     throw new Error('event');
-  const query=new URLSearchParams({size:-1,page:-1,origin:0,password:key});
+  const query=new URLSearchParams({size:-1,page:-1,origin:0,password:publicCode});
   const raw=await getJSON('ranklist?'+query);
   if(!raw.data?.length)throw new Error('empty');
   if(!Array.isArray(raw.data)||raw.data.length!==raw.total)throw new Error('partial');
@@ -102,41 +95,29 @@ async function request(key){
   if(new Set(rows.map(r=>r[0])).size!==rows.length)throw new Error('partial');
   return {time:Math.floor(Date.now()/1000),rows};
 }
-async function sync(force=false,key=access){
-  if(!key||busy||(!force&&Date.now()-lastAttempt<55000))return;
+async function sync(force=false){
+  if(busy||(!force&&Date.now()-lastAttempt<55000))return;
   lastAttempt=Date.now();
-  busy=$('sync').disabled=$('enter').disabled=$('pass').disabled=true;
-  $('status').textContent=$('enter').textContent='同步中…';
-  $('error').hidden=true;
+  busy=$('sync').disabled=true;
+  $('status').textContent='同步中…';
+  if(!updated)$('empty').textContent='正在同步榜单…';
   try{
-    const d=await request(key);
-    receive(d);showStatus();
-    access=key;
-    document.body.classList.remove('locked');
+    receive(await request());
+    showStatus();
   }catch(e){
-    if(updated)showStatus(true);
-    else{
-      $('error').textContent=({empty:'原榜没有返回成绩，请检查口令或原榜是否仍开放。',event:'原站当前未提供第 44 次认证榜单。',partial:'榜单数据不完整，请稍后重试。'})[e.message]||'暂时无法连接原榜，请稍后重试。';
-      $('error').hidden=false;
+    showStatus(true);
+    if(!updated){
+      const reason={
+        empty:'原榜暂未返回成绩，请稍后刷新或查看原榜是否仍开放。',
+        event:'原站当前未提供第 44 次认证榜单。',
+        partial:'榜单数据不完整，请稍后刷新。'
+      }[e.message];
+      if(reason)$('notice').textContent=reason;
     }
   }finally{
-    busy=$('sync').disabled=$('enter').disabled=$('pass').disabled=false;
-    $('enter').textContent='查看排行榜';
+    busy=$('sync').disabled=false;
   }
 }
-$('connect').onsubmit=e=>{
-  e.preventDefault();
-  const key=parseAccess($('pass').value);
-  $('pass').value='';
-  if(!key){
-    $('error').textContent='请粘贴带口令的原榜链接，或直接输入访问口令。';
-    $('error').hidden=false;
-    return;
-  }
-  sync(true,key);
-};
-$('exit').onclick=()=>location.reload();
-window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 $('auto').checked=read('auto',true);
 $('auto').onchange=()=>{save('auto',$('auto').checked);if($('auto').checked)sync()};
 $('sync').onclick=()=>sync(true);
@@ -397,3 +378,4 @@ $('download').onclick=()=>{
   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
 display();
+sync();
