@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://csp.rank.thusaac.com; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CSP 排行榜 · 第 44 次 CCF CSP 认证</title>
+<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./board.css">
+<script defer src="./board.js"></script>
+</head>
+<body class="locked">
+<div id="entry">
+  <div class="card access">
+    <div class="brand"><img src="./mark.svg" width="38" height="38" alt=""><h1>CSP 排行榜</h1></div>
+    <h2>第 44 次 CCF CSP 认证</h2>
+    <p>查看全榜和校内排名，按学校、总分或单题成绩筛选选手。</p>
+    <form id="connect" autocomplete="off">
+      <label class="name" for="pass">原榜链接或访问口令</label>
+      <input type="password" class="field" id="pass" required maxlength="1500" autocomplete="off" placeholder="粘贴原榜完整链接，或输入口令">
+      <p id="error" role="alert" hidden></p>
+      <button type="submit" class="primary" id="enter">查看排行榜</button>
+    </form>
+    <p class="privacy">口令仅发往 <a href="https://csp.rank.thusaac.com/" target="_blank" rel="noreferrer">csp.rank.thusaac.com ↗</a>，页面刷新后需重新输入。请勿将口令附在本站网址中。</p>
+    <noscript>请启用 JavaScript 以连接原榜。</noscript>
+  </div>
+</div>
+<header><div class="wrap top">
+  <div class="brand"><img src="./mark.svg" width="36" height="36" alt=""><h1>CSP 排行榜</h1><span>第 44 次 CCF CSP 认证</span></div>
+  <div class="actions">
+    <span class="status" id="status" role="status">正在连接</span>
+    <label class="toggle"><input id="auto" type="checkbox" checked><span></span>自动刷新</label>
+    <button id="sync" class="outline" title="从原榜刷新"><i data-i="refresh"></i><span>刷新</span></button>
+    <button id="exit" class="plain" title="清除当前页的口令与成绩">退出</button>
+  </div>
+</div></header>
+<main class="wrap">
+<div id="notice" hidden></div>
+<button id="showFilter" class="outline"><i data-i="filter"></i>筛选条件 <span id="active"></span><i data-i="down"></i></button>
+<aside class="card">
+  <div class="sideHead"><h2><i data-i="filter"></i>筛选条件</h2><button class="plain" id="reset"><i data-i="reset"></i>重置</button></div>
+  <section id="schoolBox">
+    <label class="name" for="school">学校 / 单位</label>
+    <div class="field"><i data-i="school"></i><input id="school" autocomplete="off" placeholder="搜索学校，可多选" aria-controls="choices" aria-expanded="false"><button id="drop" aria-label="选择学校"><i data-i="down"></i></button></div>
+    <div id="choices" hidden></div>
+    <div id="selected"></div>
+    <div id="recent"></div>
+  </section>
+  <section>
+    <div class="line"><span class="name">总分区间</span><span id="scoreText"></span></div>
+    <div id="plot" aria-label="按总分区间统计，点击柱形筛选"></div>
+    <div id="track"><div></div><input type="range" min="0" max="500" value="0" id="low" aria-label="最低分滑块"><input type="range" min="0" max="500" value="500" id="high" aria-label="最高分滑块"></div>
+    <div class="pair"><input type="number" id="min" aria-label="总分下限" min="0" max="500" placeholder="0"><span>至</span><input type="number" id="max" aria-label="总分上限" min="0" max="500" placeholder="500"></div>
+    <div class="presets"><button data-min="100">100+</button><button data-min="200">200+</button><button data-min="300">300+</button><button data-min="400">400+</button></div>
+    <label class="check"><input type="checkbox" id="nonzero">隐藏零分选手</label>
+  </section>
+  <section>
+    <div class="name">满分题数</div>
+    <div id="solved" class="presets"><button data-ac="-1" class="on">不限</button><button data-ac="0">0</button><button data-ac="1">1</button><button data-ac="2">2</button><button data-ac="3">3</button><button data-ac="4">4</button><button data-ac="5">5</button></div>
+  </section>
+  <section>
+    <details id="more"><summary class="name">单题得分 <span id="pCount"></span><i data-i="down"></i></summary><div id="problems"></div></details>
+  </section>
+  <div id="filterBottom"><button class="primary" id="apply">查看结果</button></div>
+</aside>
+<div class="main">
+  <div class="card board">
+    <div class="tools">
+      <nav aria-label="榜单">
+        <button data-tab="person" class="current"><i data-i="people"></i>个人榜</button>
+        <button data-tab="school"><i data-i="school"></i>学校榜</button>
+        <button data-tab="star"><i data-i="star"></i>我的关注<span id="starCount"></span></button>
+      </nav>
+      <div class="searchbar">
+        <div class="field search"><i data-i="search"></i><input id="q" type="search" aria-label="搜索姓名或学校" placeholder="搜索姓名或学校" autocomplete="off"><kbd>/</kbd></div>
+        <button class="outline" id="download" title="导出筛选后的全部记录为 CSV"><i data-i="export"></i>导出</button>
+      </div>
+    </div>
+    <div class="overview"><div id="summary" aria-live="polite"></div>
+    <div id="legend"><span>满分</span><span>部分得分</span><span>零分</span><span>无成绩</span></div></div>
+    <div id="compactSort"><label for="sortBy">排序</label><select id="sortBy"></select><button id="reverse" aria-label="切换排序方向"></button></div>
+    <div class="scroll" id="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table><div id="empty">正在同步榜单…</div></div>
+    <div class="pages">
+      <label><select id="limit" aria-label="每页行数"><option value="20">20 条 / 页</option><option value="50">50 条 / 页</option><option value="100">100 条 / 页</option><option value="200">200 条 / 页</option></select></label>
+      <div id="pager"></div>
+      <label class="jump">跳至<input type="number" aria-label="跳至页码" min="1" id="goto">页</label>
+    </div>
+  </div>
+  <footer><span>非官方查看器 · <a href="https://csp.rank.thusaac.com/" target="_blank" rel="noreferrer">THUSAAC 原榜 ↗</a> · <span id="stamp"></span></span>
+    <button class="plain" id="help"><i data-i="info"></i>排名说明</button></footer>
+</div>
+</main>
+<dialog id="about">
+<div class="line"><h2>排名与数据说明</h2><button id="close" aria-label="关闭"><i data-i="x"></i></button></div>
+<p><b>全榜与校内排名</b>　全榜名次沿用原榜顺序，同分按原榜先后排列。校内名次按同一学校或单位在全榜出现的顺序计算。筛选和排序都不会改变这两列。</p>
+<p><b>学校榜</b>　基于当前筛选结果统计，默认按最高分、平均分、人数依次降序排列。点击学校名可查看该校符合条件的选手。平均分和中位数包含零分，除非勾选隐藏零分。</p>
+<p><b>分数</b>　“—”表示该题没有成绩。满分题数为恰好得到 100 分的题目数。直方图按 20 分分组，柱高按人数的平方根缩放，统计时不计入总分区间和隐藏零分条件。</p>
+<p><b>同步与关注</b>　页面可见时每分钟刷新。原榜不可用时保留最近数据。关注和最近使用的学校仅保存在当前浏览器。搜索可用空格组合条件，用逗号查找多位选手。</p>
+</dialog>
+</body></html>
