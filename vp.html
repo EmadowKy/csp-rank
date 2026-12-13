@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>VP 模拟认证 · CSP 44</title>
 <link rel="icon" href="./mark.svg">
-<link rel="stylesheet" href="./board.css?v=44.2"><link rel="stylesheet" href="./vp.css">
-<script defer src="./tasks.js"></script><script defer src="./editor.min.js"></script><script defer src="./vp.js"></script>
+<link rel="stylesheet" href="./board.css?v=44.2"><link rel="stylesheet" href="./vp.css?v=2">
+<script defer src="./tasks.js"></script><script defer src="./editor.min.js"></script><script defer src="./vp.js?v=2"></script>
 </head>
 <body>
 <header><div class="wrap top">
@@ -27,16 +27,24 @@
 <label>学校 / 单位<input id="uni" maxlength="60" placeholder="选填，输入全称可比较校内排名"></label>
 <label>单点评测时限<select id="speed"><option value="8">浏览器放宽 · 题面 × 8</option><option value="1">严格计时 · 题面 × 1</option></select></label>
 </div>
-<button id="start" class="primary">开始 4 小时 VP &nbsp; →</button>
-<p class="fine">点击后开始计时，关闭网页也会继续。请在同一浏览器完成，草稿和成绩保存在本机。</p>
+<div id="preflight">
+<div id="setup" data-phase="loading">
+ <div class="line"><b id="setupTitle" role="status">正在检查 C++17 环境</b><span id="setupSize"></span></div>
+ <progress id="setupBar" aria-label="编译器准备进度" max="100"></progress>
+ <div class="line"><span id="setupNote">首次准备约需下载 29 MB，暂不计时。</span><button class="plain" id="retry" hidden>重试</button></div>
+</div>
+</div>
+<button id="start" class="primary" disabled>开始 4 小时 VP &nbsp; →</button>
+<p class="fine">确认开始后才计时，关闭网页也会继续。请在同一浏览器完成，草稿和成绩保存在本机。</p>
 </div>
 <div class="brief">
 <div class="line"><h3>本场题目</h3><span class="pill">C++17</span></div>
 <div id="catalog"></div>
-<div class="callout"><b>浏览器本地评测</b><p>120 个自编测试点，按题面规则计分。首次编译需加载约 29 MB 工具，测试包按需下载。推荐使用桌面版 Chrome 或 Edge。</p></div>
+<div class="callout"><b>浏览器本地评测</b><p>120 个自编测试点，按题面规则计分。开考前会自动配置编译器并试运行。提交时按需下载测试包，请保持联网。</p></div>
 </div></div>
 </main>
 <main id="session" class="wrap" hidden>
+<div id="restore"></div>
 <div class="bar card">
 <div class="timing"><small id="phase">剩余时间</small><strong id="timer">04:00:00</strong></div>
 <div class="total"><small>总分</small><b id="score"></b> / 500</div>

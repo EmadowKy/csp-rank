@@ -14,6 +14,17 @@ button.primary:enabled:hover{background:#4834be;color:white}
 .form label{font-size:13px;font-weight:600}
 .form input,.form select{display:block;width:100%;background:white;height:40px;border:1px solid #dfe2ee;border-radius:8px;margin-top:6px;padding:0 11px;font-weight:400}
 #start{width:100%;height:45px;font-size:15px}
+#start:disabled{cursor:not-allowed}
+#setup{display:grid;gap:6px;margin:0 0 15px;padding:12px 14px;border-radius:9px;background:#f6f6fc;font-size:13px}
+#setup .line{gap:8px}
+#setupSize,#setupNote{color:#646a80;font-size:12px;font-variant-numeric:tabular-nums}
+#setupSize,#retry{flex:none}
+#setupBar{width:100%;height:8px;accent-color:var(--violet)}
+#setup[data-phase=ok]{background:#e7f9f2;color:var(--green)}
+#setup[data-phase=ok] #setupSize{color:inherit;font-weight:600}
+#setup[data-phase=fail]{background:#fff1e9;color:#a23c1f}
+#retry{font-weight:600;color:var(--violet)}
+#restore #setup{background:white;border:1px solid var(--line)}
 .fine{font-size:12px;line-height:1.8;margin-top:14px}
 .brief{background:linear-gradient(150deg,#f1efff,#fcfcff)}
 .brief h3{font-size:18px}

@@ -1,7 +1,36 @@
 'use strict';
 // The non-debug toolchain only uses this type in instanceof checks.
 if(typeof SharedArrayBuffer==='undefined')self.SharedArrayBuffer=class {};
-importScripts('./llvm/host.js');
+// vp.js assembles the local worker with the LLVM runtime before the clock starts.
+let compiler,diagnostics='';
+async function prepare({base,tools}){
+ const runtimeBaseUrl=new URL('llvm/',base).href;
+ compiler=new LLVM.BrowserClangRuntime({
+   runtimeBaseUrl,manifest:JSON.parse(await tools['runtime-manifest.v1.json'].text()),
+   stdin:()=>'',stdout:s=>{if(diagnostics.length<6000)diagnostics+=s},
+   progress:()=>{},maxAssetBytes:128*1024*1024,
+   fetchImpl:async url=>{
+     const file=tools[String(url).slice(runtimeBaseUrl.length)];
+     if(!file)throw Error('编译器文件不完整');
+     return new Response(file);
+   }
+ });
+ await compiler.ready;
+ postMessage({phase:'正在试编译 C++17 程序'});
+ const artifact=await compile('#include <iostream>\nint main(){int a;std::cin>>a;std::cout<<a+1;}',512*1048576);
+ let input='43\n';
+ const result=await LLVM.executeBrowserClangArtifact(artifact,{stdin:()=>{const v=input;input=null;return v}});
+ if(result.exitCode!==0||result.stdout.trim()!=='44')throw Error('试运行未通过');
+ postMessage({prepared:true});
+}
+async function compile(code,maxWasmMemoryBytes){
+ diagnostics='';
+ const {bytes,format,target,fileName}=await compiler.compileArtifact(expand(code),{
+  language:'CPP',fileName:'main.cpp',maxWasmMemoryBytes,
+  compileArgs:['-std=gnu++17','-O2','-fgnuc-version=4.2.1']
+ });
+ return {bytes,format,target,fileName};
+}
 const enc=new TextEncoder(),dec=new TextDecoder();
 const headers='algorithm array bitset cassert cctype cerrno cfloat climits cmath complex cstdio cstdlib cstring cstdint ctime deque functional iomanip iostream iterator limits list map memory numeric optional queue random set sstream stack string string_view tuple type_traits unordered_map unordered_set utility vector chrono bit stdexcept fstream'.split(' ').map(s=>'#include <'+s+'>').join('\n');
 function expand(src){
@@ -28,11 +57,11 @@ function check(q,actual,expected){
    else if(!/^[+]?\d+$/.test(u[0])||u[0].replace(/^\+?0*(?=\d)/,'')!==v[0])return false;
  }
 }
-async function load(q,i){
+async function load(q,i,base){
  const label=enc.encode(q+'-'+i);
  const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',label));
  const name=[...hash.slice(0,8)].map(n=>n.toString(16).padStart(2,'0')).join('');
- const res=await fetch('./packs/'+name+'.bin',{cache:'force-cache'});
+ const res=await fetch(new URL('packs/'+name+'.bin',base),{cache:'force-cache'});
  if(!res.ok)throw Error('数据包加载失败，请检查网络后重试');
  const bytes=new Uint8Array(await res.arrayBuffer());
  const k=await crypto.subtle.importKey('raw',Uint8Array.from(atob('bPbqk53i5sPqaIrNJPQWuCcz2piI8q8ilcfGB7bbJjk='),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
@@ -44,17 +73,13 @@ async function load(q,i){
 }
 onmessage=async({data:d})=>{
  try{
+  if(d.tools)return await prepare(d);
   const maxWasmMemoryBytes=(d.q===4?1024:512)*1048576;
   if(d.code!==undefined){
-    const result=await LLVM.compileClang({code:expand(d.code),language:'CPP',fileName:'main.cpp',
-      compileArgs:['-std=gnu++17','-O2','-fgnuc-version=4.2.1'],maxWasmMemoryBytes,
-      onProgress:p=>postMessage({progress:p.percent})},
-      {runtimeBaseUrl:new URL('./llvm/',location.href).href});
-    if(!result.success)return postMessage({ce:(result.stderr||'编译失败').replace(/\x1b\[[0-9;]*m/g,'').slice(0,4000)});
-    const {bytes,format,target,fileName}=result.artifact;
-    return postMessage({artifact:{bytes,format,target,fileName}});
+    try{return postMessage({artifact:await compile(d.code,maxWasmMemoryBytes)})}
+    catch(e){return postMessage({ce:(diagnostics||e.message||'编译失败').replace(/\x1b\[[0-9;]*m/g,'').slice(0,4000)})}
   }
-  const [input,ans]=d.i===0?[d.input,d.ans]:await load(d.q,d.i);
+  const [input,ans]=d.i===0?[d.input,d.ans]:await load(d.q,d.i,d.base);
   let used=false,len=0,ole=false;
   const cap=chunk=>{len+=chunk.length;if(len>Math.max(ans.length*2+4096,1048576)){ole=true;throw Error('OLE')}};
   const module=await WebAssembly.compile(d.artifact.bytes);

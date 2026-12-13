@@ -11,6 +11,108 @@ function save(k,v){
  catch{$('saved').textContent='未保存';$('warning').hidden=false;$('warning').textContent='浏览器存储不可用或已满。请先复制代码备份。';return false}
 }
 let state=null,idx=0,editor,active=null,cache=null,outputs=[],readonly=false,draft='';
+const base=new URL('./',location.href).href;
+const files=[
+ ['judge.js',5362,'ea36313e2a6b0acf3c56dda80b0e3375842df191d0e4c7ae48ad463dcf1c998c'],
+ ['llvm/host.js',713276,'dc5f775c723c9a77ddaa726587927aba7ddeba08ab981422b0ba4181374972d5'],
+ ['llvm/runtime-manifest.v1.json',876,'1420808d0391ff2d8a2fdf2a9f6bbce8f728e06b1ed1651029ed80b226101444'],
+ ['llvm/bin/clang.wasm.gz',15721977,'b1174438d9a67b7ff11e623541b9a0572c024a9e798084b9b021dd9da2da0874'],
+ ['llvm/bin/lld.wasm.gz',7837837,'f842a9b5df3c6d326f0260bfd313c11c2e22bc8b8ae0387deede9a4af55779cd'],
+ ['llvm/bin/memfs.wasm.gz',38702,'cbca9e27ceafbca840603a39fc71e4f83bfb085237c8eab84fd0401ac76806c7'],
+ ['llvm/bin/sysroot.tar.gz',5401380,'195e8083bace1baf86014f134a210db354cd77825988eaac7d262161cf496c4f']
+];
+const assets={},loaded={},totalSize=files.reduce((s,f)=>s+f[1],0);
+let compiler=null,engineURL='',prepared=false,preparing=false;
+function showSetup(phase,title,note,size='',percent=null){
+ const panel=$('setup');
+ panel.dataset.phase=phase;
+ panel.hidden=!!state&&(readonly||phase==='ok');
+ $('setupTitle').textContent=title;$('setupNote').textContent=note;
+ $('setupSize').textContent=size;
+ $('setupBar').hidden=phase!=='loading';
+ if(percent==null)$('setupBar').removeAttribute('value');
+ else $('setupBar').value=percent;
+ $('retry').hidden=phase!=='fail';
+ $('start').disabled=!prepared;
+ if(state)nav();
+}
+function progress(){
+ const n=Object.values(loaded).reduce((s,v)=>s+v,0);
+ $('setupBar').value=Math.min(100,100*n/totalSize);
+ $('setupSize').textContent=(n/1e6).toFixed(1)+' / '+(totalSize/1e6).toFixed(1)+' MB';
+}
+async function verified(response,path,digest,update){
+ if(!response?.ok)return null;
+ const chunks=[],reader=response.body.getReader();
+ let n=0;
+ for(;;){
+   const {value,done}=await reader.read();
+   if(done)break;
+   chunks.push(value);n+=value.length;
+   if(update){loaded[path]=n;progress()}
+ }
+ let blob=new Blob(chunks);
+ if(!path.endsWith('.gz'))blob=new Blob([(await blob.text()).replace(/\r\n/g,'\n')]);
+ const sum=new Uint8Array(await crypto.subtle.digest('SHA-256',await blob.arrayBuffer()));
+ return Array.from(sum,b=>b.toString(16).padStart(2,'0')).join('')===digest?blob:null;
+}
+async function obtain([path,bytes,digest],store,signal){
+ const url=new URL(path,base);
+ url.searchParams.set('v',digest.slice(0,12));
+ let blob=assets[path];
+ if(!blob&&store){
+   try{blob=await verified(await store.match(url),path,digest,false)}catch{}
+ }
+ if(!blob){
+   const response=await fetch(url,{signal,cache:'reload'});
+   blob=await verified(response,path,digest,true);
+   if(!blob)throw Error('编译器文件下载或校验失败，请检查网络。');
+   if(store)try{await store.put(url,new Response(blob))}catch{}
+ }
+ assets[path]=blob;loaded[path]=bytes;progress();
+}
+function releaseCompiler(){
+ compiler?.terminate();compiler=null;prepared=false;
+}
+async function setup(){
+ if(preparing||prepared)return;
+ preparing=true;
+ for(const [path,bytes] of files)loaded[path]=assets[path]?bytes:0;
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),480000);
+ const note=state?'正在恢复编译器，可继续编辑。原场次仍在计时。':'首次准备约需下载 29 MB，暂不计时。';
+ showSetup('loading','正在准备 C++17 编译器',note);
+ try{
+   if(!window.Worker||!window.WebAssembly||!crypto.subtle||!window.DecompressionStream)
+     throw Error('请使用支持 WebAssembly 的新版浏览器，通过 HTTPS 或本机地址访问。');
+   let store;
+   try{store=await caches.open('csp44-vp-tools-22')}catch{}
+   await Promise.all(files.map(f=>obtain(f,store,controller.signal)));
+   clearTimeout(timer);
+   if(!engineURL)engineURL=URL.createObjectURL(new Blob([assets['llvm/host.js'],'\n;\n',assets['judge.js']],{type:'text/javascript'}));
+   showSetup('loading','正在初始化编译器',note,'文件已校验');
+   const tools=Object.fromEntries(files.slice(2).map(([p])=>[p.slice(5),assets[p]]));
+   compiler=new Worker(engineURL);
+   await new Promise((resolve,reject)=>{
+     const timeout=setTimeout(()=>reject(Error('编译器自检超时，请重试。')),120000);
+     compiler.onerror=e=>{clearTimeout(timeout);reject(Error('编译器启动失败，请重试。'))};
+     compiler.onmessage=({data:r})=>{
+       if(r.phase){$('setupTitle').textContent=r.phase;return}
+       clearTimeout(timeout);
+       if(r.prepared)resolve();else reject(Error('编译器试运行失败，请重试。'));
+     };
+     compiler.postMessage({base,tools});
+   });
+   compiler.onmessage=null;
+   compiler.onerror=()=>{releaseCompiler();showSetup('fail','编译器已停止','请重试以恢复编译环境。')};
+   prepared=true;
+   showSetup('ok','C++17 编译器已就绪','编译、链接和运行检查均已通过。','✓');
+ }catch(e){
+   controller.abort();releaseCompiler();
+   showSetup('fail','编译器尚未就绪',e.name==='AbortError'?'下载超时，请检查网络。':e instanceof TypeError?'下载失败，请检查网络后重试。':e.message);
+ }finally{clearTimeout(timer);preparing=false}
+}
+$('retry').onclick=setup;
 const score=s=>s.best.reduce((a,b)=>a+(b??0),0);
 const key=()=>state.id+'.'+idx;
 const current=()=>state&&get('current',null)===state.id;
@@ -31,11 +133,13 @@ $('catalog').innerHTML=tasks.map((t,i)=>`<div class="catalogRow"><em>T${i+1}</em
 function landing(){
  state=null;readonly=false;editor?.destroy();editor=null;
  $('landing').hidden=false;$('session').hidden=true;
+ $('preflight').append($('setup'));$('setup').hidden=false;
+ setup();
  const last=get('prefs',{});
  $('nick').value=last.name||'';$('uni').value=last.school||'';$('speed').value=last.factor||8;
 }
 $('start').onclick=()=>{
- if(active)return;
+ if(active||!prepared)return;
  const other=get('s'+get('current',0),null);
  if(other&&!other.end&&Date.now()<other.due){openSession(other);return}
  const now=Date.now(),prefs={name:$('nick').value.trim()||'我',school:$('uni').value.trim(),factor:+$('speed').value};
@@ -48,6 +152,8 @@ function openSession(s){
  state=s;outputs=[];readonly=!!s.end||Date.now()>=s.due;
  if(readonly&&!s.end){s.end=s.due;save('s'+s.id,s)}
  $('landing').hidden=true;$('session').hidden=false;
+ $('restore').append($('setup'));$('setup').hidden=readonly||prepared;
+ if(!readonly)setup();
  $('mode').textContent='C++17 · 时限 × '+s.factor;
  $('rank').href='./?vp='+s.id;
  select(s.last||0);tick();
@@ -58,7 +164,8 @@ function nav(){
  $('finish').textContent=readonly?(current()?'再开一场':'返回当前场次'):'提前交卷';
  $('finish').disabled=!!active;
  $('stop').hidden=!active;
- ids.forEach(id=>$(id).disabled=readonly||!!active);
+ ids.forEach(id=>$(id).disabled=readonly||!!active||(!prepared&&id!=='upload'));
+ if(readonly)$('setup').hidden=true;
  $('saved').textContent=readonly?'已交卷 · 只读':'自动保存';
 }
 function mount(text){
@@ -152,10 +259,17 @@ function stage(job,title,percent){
 }
 function worker(job,data){
  return new Promise((resolve,reject)=>{
-   const w=new Worker('./judge.js?v=1');
+   const compiling=data.code!==undefined;
+   const w=compiling?compiler:new Worker(engineURL);
    let timer;
    function done(value,error){
-     clearTimeout(timer);w.terminate();job.cancel=null;
+     clearTimeout(timer);job.cancel=null;
+     if(!compiling)w.terminate();
+     else if(error){releaseCompiler();setup()}
+     else {
+       w.onmessage=null;
+       w.onerror=()=>{releaseCompiler();showSetup('fail','编译器已停止','请重试以恢复编译环境。')};
+     }
      if(error)reject(new Error(error));else resolve(value);
    }
    job.cancel=()=>done(null,'已取消，本次不计分。');
@@ -163,12 +277,11 @@ function worker(job,data){
    timeout(180000,()=>done(null,'编译或下载超时，请检查网络后重试。'));
    w.onerror=e=>{e.preventDefault();done(null,'评测组件加载失败，请检查网络并刷新页面。')};
    w.onmessage=({data:r})=>{
-     if(r.progress!==undefined)return stage(job,'正在加载或编译 C++17 · '+Math.round(r.progress)+'%',r.progress);
      if(r.ready)return timeout(data.limit+180,()=>done({verdict:'TLE',ms:data.limit+1}));
      if(r.ended)return timeout(20000,()=>done(null,'结果校验超时。'));
      done(r,r.error);
    };
-   w.postMessage(data);
+   w.postMessage({...data,base});
  });
 }
 function record(job,x){
@@ -183,14 +296,15 @@ function record(job,x){
 }
 async function run(sample){
  tick();
- if(readonly||active)return;
+ if(readonly||active||!prepared)return;
  const code=draft;
  if(!code.trim()||new TextEncoder().encode(code).length>131072)return modal('检查源码','<p>请输入非空的 C++ 源码，大小不超过 128 KiB。</p>');
  const t=tasks[idx],job=active={idx,code,at:Date.now()},q=idx+1,limit=t.time*state.factor;
  nav();
  try{
   if(!cache||cache.code!==code||cache.q!==q){
-    stage(job,'准备编译 · 首次加载约 29 MB',0);
+    stage(job,'正在编译 C++17 代码',0);
+    if(idx===job.idx)$('output').querySelector('progress').removeAttribute('value');
     const result=await worker(job,{code,q});
     if(result.ce){
       if(sample)message(job,report(result));else record(job,result);
