@@ -75,7 +75,16 @@ pre{margin:5px 0 10px;white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
 .cm-editor .cm-scroller{font-family:Consolas,"Courier New",monospace;line-height:1.6;overflow:auto}
 .cm-editor.cm-focused{outline:none}
 .cm-editor .cm-gutters{border:0;background:#f8f9fc;color:#a1a6bc;padding:0 6px}
-.cm-editor .cm-activeLine,.cm-editor .cm-activeLineGutter{background:#f2f1fe}
+.cm-editor .cm-activeLine,.cm-editor .cm-activeLineGutter{background:rgb(91 73 223 / 6%)}
+#editor .cm-editor.cm-focused .cm-selectionBackground{background:#b7d5ff}
+#editor .cm-content{cursor:text;user-select:text;-webkit-user-select:text}
+#examples .line{font-size:13px;color:var(--mute)}
+#examples pre,#output pre{user-select:text;-webkit-user-select:text;cursor:text}
+.copySample{display:inline-flex;padding:3px 9px;border:1px solid #dddafa;background:#f6f5ff;border-radius:6px;color:#5140c6;font-size:12px;min-width:68px}
+.copySample:enabled:hover{background:#e9e6ff}
+.copySample:disabled{opacity:1;color:var(--green);background:#e7f9f2}
+.sheet .copySample{position:absolute;right:4.5%;transform:translateY(-50%);font-size:clamp(10px,1vw,13px);line-height:1.3}
+#manualCopy{width:100%;height:36vh;font:14px/1.6 Consolas,monospace}
 #output{border-top:1px solid var(--line);padding:16px 20px;font-size:13px;overflow:auto;max-height:35%;flex:none;min-height:78px}
 #output p{margin-top:6px}
 #output progress{display:block;width:100%;height:8px;margin-top:9px;accent-color:var(--violet)}

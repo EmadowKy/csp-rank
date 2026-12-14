@@ -174,6 +174,19 @@ function mount(text){
  draft=text;
  editor=CppEditor.mount($('editor'),text,v=>{draft=v;if(!readonly&&save(k,v))$('saved').textContent='已保存'},readonly);
 }
+// Original PDF coordinates in points, measured at the centre of each sample heading.
+// The input on pages 14–15 is copied in full from the page 14 button.
+const sampleHeadings={
+ 4:[[294,0,0],[392,0,1],[554,1,0],[651,1,1]],
+ 5:[[90,2,0],[190,2,1]],6:[[747,0,0]],7:[[167,0,1]],
+ 12:[[284,0,0],[535,0,1]],14:[[620,0,0]],15:[[269,0,1]],
+ 17:[[592,0,0]],18:[[90,0,1]]
+};
+function copyButton(j,side,y){
+ const label=side?'输出':'输入';
+ const pin=y?`style="top:${(y-32)/788*100}%"`:'';
+ return `<button class="copySample" ${pin} data-sample="${j}" data-side="${side}" aria-label="复制样例 ${j+1} ${label}">复制${label}</button>`;
+}
 function select(i){
  idx=i;
  const t=tasks[idx],p=$('problem');
@@ -185,11 +198,18 @@ function select(i){
  <button class="plain" id="toSamples">样例 ↓</button><a target="_blank" rel="noopener" href="${pdf}">原卷 PDF ↗</a></div>
  <div class="paperPages">${Array.from({length:lastPage-first+1},(_,k)=>{
    const page=first+k;
-   return `<div class="sheet"><img src="./statement/page-${String(page).padStart(2,'0')}.png" width="1464" height="2364" alt="${t.title} · 原卷第 ${page} 页" decoding="async"></div>`;
+   return `<div class="sheet"><img src="./statement/page-${String(page).padStart(2,'0')}.png" width="1464" height="2364" alt="${t.title} · 原卷第 ${page} 页" decoding="async">${(sampleHeadings[page]||[]).map(([y,j,side])=>copyButton(j,side,y)).join('')}</div>`;
  }).join('')}</div><section id="examples">`+
- t.samples.map(([a,b],j)=>`<h3>样例 ${j+1}</h3><small>输入</small><pre>${esc(a)}</pre><small>输出</small><pre>${esc(b)}</pre>`).join('')+
+ t.samples.map(([a,b],j)=>`<h3>样例 ${j+1}</h3><div class="line">输入${copyButton(j,0)}</div><pre>${esc(a)}</pre><div class="line">输出${copyButton(j,1)}</div><pre>${esc(b)}</pre>`).join('')+
  (idx===4?'<p class="hint">原卷中的样例 2–7 仅列出文件名，未附输入输出。</p>':'')+'</section>';
- $('toSamples').onclick=()=>{p.scrollTop=$('examples').offsetTop-$('toSamples').parentElement.offsetHeight};
+ const jump=$('toSamples');
+ jump.onclick=()=>{p.scrollTop=jump.dataset.back?0:$('examples').offsetTop-jump.parentElement.offsetHeight};
+ p.onscroll=()=>{
+   const back=p.scrollTop+p.clientHeight>$('examples').offsetTop+40;
+   jump.dataset.back=back?'1':'';
+   jump.textContent=back?'题面 ↑':'样例 ↓';
+ };
+ p.querySelectorAll('.copySample').forEach(button=>button.onclick=()=>copyText(button,t.samples[button.dataset.sample][button.dataset.side]));
  p.scrollTop=0;
  mount(get('draft.'+key(),initial));
  const last=state.log.find(x=>x.idx===idx);
@@ -236,9 +256,24 @@ $('log').onclick=()=>{
    modal('提交详情',report(x)+(x.code?'<pre>'+esc(x.code)+'</pre>':''));
  });
 };
-$('copy').onclick=async()=>{
- try{await navigator.clipboard.writeText(draft);$('copy').textContent='已复制';setTimeout(()=>$('copy').textContent='复制',1300)}
- catch{modal('请手动复制','<pre>'+esc(draft)+'</pre>')}
+async function copyText(button,text){
+ const label=button.textContent;
+ button.disabled=true;
+ try{
+   await navigator.clipboard.writeText(text);
+   button.textContent='已复制';
+   setTimeout(()=>{button.textContent=label;button.disabled=false},1200);
+ }catch{
+   button.disabled=false;
+   modal('请手动复制','<textarea id="manualCopy" readonly></textarea>');
+   $('manualCopy').value=text;
+   $('manualCopy').select();
+ }
+}
+$('copy').onclick=()=>copyText($('copy'),draft);
+$('output').onclick=e=>{
+ const b=e.target.closest('.copyRun');
+ if(b)copyText(b,b.parentElement.nextElementSibling.textContent);
 };
 $('upload').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
@@ -326,7 +361,7 @@ async function run(sample){
    for(const [j,[input,ans]] of t.samples.entries()){
      stage(job,'运行样例 '+(j+1)+' / '+t.samples.length,100*j/t.samples.length);
      const r=await worker(job,{q,i:0,artifact,limit,input:input+'\n',ans});
-     output+='<b class="'+(r.verdict==='AC'?'good':'error')+'">样例 '+(j+1)+' · '+r.verdict+' · '+r.ms+' ms</b><pre>'+esc(r.output||'（无输出）')+'</pre>';
+     output+='<div class="line"><b class="'+(r.verdict==='AC'?'good':'error')+'">样例 '+(j+1)+' · '+r.verdict+' · '+r.ms+' ms</b>'+(r.output?'<button class="copySample copyRun">复制输出</button>':'')+'</div><pre>'+esc(r.output||'（无输出）')+'</pre>';
    }
    message(job,output);return;
   }
