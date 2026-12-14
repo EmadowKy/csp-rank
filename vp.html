@@ -7,8 +7,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>VP 模拟认证 · CSP 44</title>
 <link rel="icon" href="./mark.svg">
-<link rel="stylesheet" href="./board.css?v=44.2"><link rel="stylesheet" href="./vp.css?v=6">
-<script defer src="./tasks.js?v=5"></script><script defer src="./editor.min.js?v=4"></script><script defer src="./vp.js?v=6"></script><script defer src="./submissions.js?v=6"></script>
+<link rel="stylesheet" href="./board.css?v=44.2"><link rel="stylesheet" href="./vp.css?v=7">
+<script defer src="./tasks.js?v=5"></script><script defer src="./editor.min.js?v=4"></script><script defer src="./vp.js?v=7"></script><script defer src="./submissions.js?v=7"></script>
 </head>
 <body>
 <header><div class="wrap top">
@@ -56,7 +56,7 @@
 <div class="panes">
 <article class="card" id="problem"></article>
 <div id="workbench" class="card">
-<div class="toolbar"><h3>代码</h3><span class="pill">C++17</span><span class="stretch"></span><span id="saved">已自动保存</span><button class="plain" id="upload">导入代码</button><input type="file" id="file" hidden accept=".cpp,.cc,.cxx,.txt,.c"><button class="plain" id="copy">复制</button></div>
+<div class="toolbar"><h3>代码</h3><span class="pill">C++17</span><button id="stack" class="plain" title="调整当前题的 C++ 数据栈"></button><span class="stretch"></span><span id="saved">已自动保存</span><button class="plain" id="upload">导入代码</button><input type="file" id="file" hidden accept=".cpp,.cc,.cxx,.txt,.c"><button class="plain" id="copy">复制</button></div>
 <div id="editor"></div>
 <div class="buttons"><button class="plain" id="log">本题记录</button><span class="stretch"></span><button id="stop" class="outline" hidden>取消评测</button><button id="sample" class="outline">运行样例</button><button id="submit" class="primary">提交评测</button></div>
 <div id="output" aria-live="polite"></div>

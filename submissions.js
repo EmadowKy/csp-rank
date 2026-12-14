@@ -58,7 +58,7 @@ const submissions=(()=>{
    return Array.from(records.values()).sort((a,b)=>b.at-a.at);
  }
  function begin(job,sample,only){
-   job.entry={id:crypto.randomUUID(),session:state.id,name:state.name,factor:state.factor,idx:job.idx,
+   job.entry={id:crypto.randomUUID(),session:state.id,name:state.name,factor:state.factor,stack:job.stack,idx:job.idx,
      at:job.at,code:job.code,sample,only,pending:true};
    return write(job.entry);
  }
@@ -85,7 +85,7 @@ const submissions=(()=>{
    const restore=!!r.code&&state&&idx===r.idx&&!readonly&&!active;
    const evaluation=r.failure?`<pre class="error">${esc(r.failure)}</pre>`:r.ce||r.rows?report(r,true):'';
    modal('提交详情',`<div class="recordHead"><button class="plain" id="recordsBack">← 返回列表</button><span>${title}</span><b>${status(r)}</b></div>
-     <div class="hint recordMeta">${date(r.at)} · ${kind(r)} · C++17 · 时限 × ${r.factor}${r.sample?' · 不计分':''}</div>
+     <div class="hint recordMeta">${date(r.at)} · ${kind(r)} · C++17${r.stack?" · 数据栈 "+r.stack+" MiB":""} · 时限 × ${r.factor}${r.sample?' · 不计分':''}</div>
      ${evaluation}
      ${r.cases?.length?`<details class="pointDetail" ${r.sample?'open':''}><summary>逐点结果 · ${r.cases.length} ${r.sample?'组样例':'个测试点'}</summary>${cases(r)}</details>`:''}
      <div class="codeActions"><b>当时的代码</b><span class="stretch"></span>${r.code?`<button id="copySaved">复制代码</button><button id="downloadSaved">下载 .cpp</button>${restore?'<button class="outline" id="loadSaved">恢复到编辑器</button>':''}`:''}</div>

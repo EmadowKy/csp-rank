@@ -13,7 +13,7 @@ function save(k,v){
 let state=null,idx=0,editor,active=null,cache=null,outputs=[],readonly=false,draft='';
 const base=new URL('./',location.href).href;
 const files=[
- ['judge.js',5689,'0bccc35f876e9c4d2091127800dd15a95b88982c73028e90357a217a702d0ff3'],
+ ['judge.js',6797,'165786f32ac088ccefd184823e754c3786f52f8af112efdafe01be99d6c5153d'],
  ['llvm/host.js',713276,'dc5f775c723c9a77ddaa726587927aba7ddeba08ab981422b0ba4181374972d5'],
  ['llvm/runtime-manifest.v1.json',876,'1420808d0391ff2d8a2fdf2a9f6bbce8f728e06b1ed1651029ed80b226101444'],
  ['llvm/bin/clang.wasm.gz',15721977,'b1174438d9a67b7ff11e623541b9a0572c024a9e798084b9b021dd9da2da0874'],
@@ -129,6 +129,8 @@ $('guide').onclick=()=>modal('本场评测说明',`
  <p>4 小时内可多次提交，每题取最高分。只有点击“提交评测”才计分。时间到后锁定编辑，截止前提交且仍在运行的评测可完成，请保留页面。</p>
  <p>题面为第 44 次认证原卷，测试点为自行编制。前三题逐点给分，后两题按子任务捆绑计分。组内出现错误时跳过该组剩余点。整数按空白分隔核对，第一题按绝对误差小于 10⁻⁶ 校验。</p>
  <p>使用 Clang 22、C++17、-O2 和 wasm32-wasi。支持常用标准头文件及模拟的 bits/stdc++.h。指针与 long 为 32 位，部分 GNU 扩展及系统接口不可用。内存按线性内存上限限制，栈和运行速度与正式环境有差异。</p>
+ <p>每题的数据栈默认 64 MiB。可在编辑器上方调整，它和全局变量、堆共用题目内存。递归另受浏览器调用栈限制，调大数据栈无法解决深递归。</p>
+
  <p>时限仅计算每点程序运行耗时。浏览器放宽模式按题面 8 倍计时，严格模式按 1 倍计时。请保持页面在前台，避免设备休眠。模拟排名按高于你的成绩人数加一计算。</p>
  <p>AC 正确 · WA 答案错误 · CE 编译失败 · TLE 超时 · RE 运行错误 · MLE 内存异常 · OLE 输出过多。代码在浏览器内运行，测试包仅做防误看处理。建议只运行自己信任的代码。</p>`);
 $('catalog').innerHTML=tasks.map((t,i)=>`<div class="catalogRow"><em>T${i+1}</em>${t.title}<small>${t.time/1000} s · ${t.mem} MB</small></div>`).join('');
@@ -160,7 +162,38 @@ function openSession(s){
  $('rank').href='./?vp='+s.id;
  select(s.last||0);tick();
 }
+function stackSize(){
+ const n=state.stacks?.[idx];
+ return Number.isInteger(n)&&n>0&&n<tasks[idx].mem?n:64;
+}
+$('stack').onclick=()=>{
+ if(active||readonly)return;
+ const max=tasks[idx].mem;
+ modal('调整 T'+(idx+1)+' 数据栈',`<p>数据栈存放局部数组等数据，和堆、全局变量共用 ${max} MiB。加大栈会减少可动态分配的空间。</p>
+   <label class="stackField">数据栈 <input id="stackMiB" type="number" required min="1" max="${max-1}" step="1" value="${stackSize()}"> MiB</label>
+   <div id="stackPresets">${[1,8,64,128,256,max-1].map(n=>`<button class="outline" data-mib="${n}">${n}</button>`).join('')}</div>
+   <p id="stackRemaining"></p><p>浏览器调用栈仍有限制。深递归可改用循环和显式栈。</p>
+   <button class="primary" id="applyStack">应用到当前题</button>`);
+ const field=$('stackMiB');
+ function check(){
+   const n=field.valueAsNumber;
+   $('applyStack').disabled=!field.validity.valid;
+   $('stackRemaining').textContent=field.validity.valid?'堆、全局变量和运行库合计可用约 '+(max-n)+' MiB。':'请输入 1 到 '+(max-1)+' 之间的整数。';
+   $('stackRemaining').classList.toggle('error',!field.validity.valid||max-n<32);
+ }
+ field.oninput=check;
+ $('stackPresets').onclick=e=>{if(e.target.dataset.mib){field.value=e.target.dataset.mib;check()}};
+ check();
+ $('applyStack').onclick=()=>{
+   tick();
+   if(active||readonly||!field.validity.valid)return;
+   (state.stacks??={})[idx]=field.valueAsNumber;
+   persist();nav();$('modal').close();
+ };
+};
 function nav(){
+ $('stack').textContent='栈 '+stackSize()+' MiB ▾';
+ $('stack').disabled=!!active||readonly;
  $('score').textContent=score(state);
  $('nav').innerHTML=tasks.map((t,i)=>`<button data-id="${i}" class="${i===idx?'current':''}"><em>T${i+1}</em>${t.title}<span class="${state.best[i]===100?'done':''}">${state.best[i]??'—'}</span></button>`).join('');
  $('finish').textContent=readonly?(current()?'再开一场':'返回当前场次'):'提前交卷';
@@ -342,11 +375,16 @@ $('file').onchange=async()=>{
  else{modal('替换当前草稿？','<p>导入将覆盖编辑器内容，已经提交的记录会保留。</p><button id="yes" class="primary">导入并替换</button>');$('yes').onclick=apply}
 };
 
+function stackNote(rows){
+ if(rows.some(r=>r.v==='RE · 调用栈溢出'))return '<p class="error">递归过深，超过浏览器调用栈。请改用显式栈或迭代。</p>';
+ if(rows.some(r=>r.v==='MLE'))return '<p class="hint">请检查数组越界、内存用量和数据栈大小。大局部数组可以改用 vector。</p>';
+ return '';
+}
 function report(x,detail=false){
  if(x.ce)return '<strong class="error">CE · 编译失败</strong><pre>'+esc(x.ce)+'</pre>';
  return `<div class="result"><strong class="${x.score===100?'good':''}">${x.score} / 100 分</strong><span class="hint">${x.idx<3?'按点得分':'按组得分'} · 最慢 ${x.ms} ms</span></div>
  <div class="chips">${x.rows.map((r,i)=>`<span class="${r.v==='AC'?'ac':''}" title="第 ${r.at} 点 · ${r.ms} ms">${x.idx<3?'#'+(i+1):'组'+(i+1)} ${r.v} ${x.idx>=3?'+'+r.points:''}</span>`).join('')}</div>
- <p class="hint">${detail?"":date(x.at)+" · 时限 × "+state.factor+" · "}${x.idx>=3?'组内首次失败后跳过余点。':''}自编数据，仅供练习。</p>`;
+ ${stackNote(x.rows)}<p class="hint">${detail?"":date(x.at)+" · 时限 × "+state.factor+" · "}${x.idx>=3?'组内首次失败后跳过余点。':''}自编数据，仅供练习。</p>`;
 }
 function message(job,html){
  outputs[job.idx]=html;
@@ -394,22 +432,22 @@ async function run(sample,only=null){
  if(readonly||active||!prepared)return;
  const code=draft;
  if(!code.trim()||new TextEncoder().encode(code).length>131072)return modal('检查源码','<p>请输入非空的 C++ 源码，大小不超过 128 KiB。</p>');
- const t=tasks[idx],job=active={idx,code,at:Date.now()},q=idx+1,limit=t.time*state.factor;
+ const t=tasks[idx],job=active={idx,code,stack:stackSize(),at:Date.now()},q=idx+1,limit=t.time*state.factor;
  nav();
  const outcome={cases:[]};
  try{
   stage(job,'正在保存代码',0);
   await submissions.begin(job,sample,only);
-  if(!cache||cache.code!==code||cache.q!==q){
+  if(!cache||cache.code!==code||cache.q!==q||cache.stack!==job.stack){
     stage(job,'正在编译 C++17 代码',0);
     if(idx===job.idx)$('output').querySelector('progress').removeAttribute('value');
-    const result=await worker(job,{code,q});
+    const result=await worker(job,{code,q,stackBytes:job.stack*1048576});
     if(result.ce){
       outcome.ce=result.ce;
       if(sample)message(job,report(result));else record(job,result);
       return;
     }
-    cache={code,q,artifact:result.artifact};
+    cache={code,q,stack:job.stack,artifact:result.artifact};
   }
   const artifact=cache.artifact;
   if(sample){
@@ -433,7 +471,7 @@ async function run(sample,only=null){
      output+=`<div class="line"><b class="${r.verdict==='AC'?'good':'error'}">样例 ${j+1} · ${r.verdict} · ${r.ms} ms</b>${r.output?`<button class="copySample copyRun" data-result="${j}">复制完整输出</button>`:''}</div>${preview(r.output||'（无输出）')}`;
    }
    outcome.passed=passed;
-   message(job,`<p class="runTotal">样例通过 ${passed} / ${indices.length} · 按完整输出评测</p>`+output);return;
+   message(job,`<p class="runTotal">样例通过 ${passed} / ${indices.length} · 按完整输出评测</p>`+stackNote(outcome.cases)+output);return;
   }
   const count=t.groups.reduce((s,[n])=>s+n,0);
   let total=0,i=0,ms=0,rows=[];
