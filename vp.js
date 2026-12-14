@@ -13,7 +13,7 @@ function save(k,v){
 let state=null,idx=0,editor,active=null,cache=null,outputs=[],readonly=false,draft='';
 const base=new URL('./',location.href).href;
 const files=[
- ['judge.js',5362,'ea36313e2a6b0acf3c56dda80b0e3375842df191d0e4c7ae48ad463dcf1c998c'],
+ ['judge.js',5689,'0bccc35f876e9c4d2091127800dd15a95b88982c73028e90357a217a702d0ff3'],
  ['llvm/host.js',713276,'dc5f775c723c9a77ddaa726587927aba7ddeba08ab981422b0ba4181374972d5'],
  ['llvm/runtime-manifest.v1.json',876,'1420808d0391ff2d8a2fdf2a9f6bbce8f728e06b1ed1651029ed80b226101444'],
  ['llvm/bin/clang.wasm.gz',15721977,'b1174438d9a67b7ff11e623541b9a0572c024a9e798084b9b021dd9da2da0874'],
@@ -149,7 +149,7 @@ $('start').onclick=()=>{
  openSession(s);
 };
 function openSession(s){
- state=s;outputs=[];readonly=!!s.end||Date.now()>=s.due;
+ state=s;outputs=[];runOutputs.clear();readonly=!!s.end||Date.now()>=s.due;
  if(readonly&&!s.end){s.end=s.due;save('s'+s.id,s)}
  $('landing').hidden=true;$('session').hidden=false;
  $('restore').append($('setup'));$('setup').hidden=readonly||prepared;
@@ -165,6 +165,7 @@ function nav(){
  $('finish').disabled=!!active;
  $('stop').hidden=!active;
  ids.forEach(id=>$(id).disabled=readonly||!!active||(!prepared&&id!=='upload'));
+ document.querySelectorAll('.runOne').forEach(b=>b.disabled=readonly||!!active||!prepared);
  if(readonly)$('setup').hidden=true;
  $('saved').textContent=readonly?'已交卷 · 只读':'自动保存';
 }
@@ -183,10 +184,68 @@ const sampleHeadings={
  17:[[592,0,0]],18:[[90,0,1]]
 };
 function copyButton(j,side,y){
- const label=side?'输出':'输入';
+ const label=(y?'':'完整')+(side?'输出':'输入');
  const pin=y?`style="top:${(y-32)/788*100}%"`:'';
  return `<button class="copySample" ${pin} data-sample="${j}" data-side="${side}" aria-label="复制样例 ${j+1} ${label}">复制${label}</button>`;
 }
+const archiveURL='./statement/CSP44-down.zip';
+const runOutputs=new Map(),sampleFiles=new Map();
+let archive;
+async function unpack(info){
+ let bytes;
+ if(!archive){
+   const end=info.offset+info.size-1;
+   const res=await fetch(archiveURL,{headers:{Range:`bytes=${info.offset}-${end}`},signal:AbortSignal.timeout(240000)});
+   if(res.status===206)bytes=await res.blob();
+   else if(res.status===200)archive=await res.blob();
+   else throw Error('样例包下载失败，请检查网络后重试。');
+ }
+ if(!bytes)bytes=archive.slice(info.offset,info.offset+info.size);
+ const raw=await new Response(bytes.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+ const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',raw));
+ if(Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')!==info.sha){
+   archive=null;
+   throw Error('样例文件校验失败，请重试。');
+ }
+ return new TextDecoder().decode(raw);
+}
+function readSample(value){
+ if(typeof value==='string')return value;
+ if(!sampleFiles.has(value)){
+   sampleFiles.set(value,unpack(value).catch(()=>{
+     sampleFiles.delete(value);
+     throw Error('完整样例加载失败，请检查网络并重试，或下载样例 ZIP。');
+   }));
+ }
+ return sampleFiles.get(value);
+}
+function preview(value){
+ const text=typeof value==='string'?value:value.head;
+ const cut=text.length<=900&&text===value&&text.split('\n').length<=25?text:text.slice(0,440).split('\n').slice(0,12).join('\n');
+ const n=value.length;
+ const note=n>cut.length?`<small class="cut">仅预览开头 · 共 ${n.toLocaleString('zh-CN')} 字符</small>`:'';
+ return `<pre>${esc(cut)}${note?'…':''}</pre>${note}`;
+}
+async function copySample(button,value){
+ if(typeof value==='string')return copyText(button,value);
+ const label=button.textContent;
+ button.disabled=true;button.textContent='加载中…';
+ const text=readSample(value);
+ try{
+   if(typeof ClipboardItem!=='undefined'&&navigator.clipboard?.write){
+     const data=text.then(s=>new Blob([s],{type:'text/plain'}));
+     data.catch(()=>{});
+     await navigator.clipboard.write([new ClipboardItem({'text/plain':data})]);
+   }else await navigator.clipboard.writeText(await text);
+   button.textContent='已复制';
+   setTimeout(()=>{button.textContent=label;button.disabled=false},1300);
+ }catch{
+   button.textContent=label;button.disabled=false;
+   try{await copyText(button,await text)}
+   catch(e){modal('样例暂不可用','<p>'+esc(e.message)+'</p>')}
+ }
+}
+
 function select(i){
  idx=i;
  const t=tasks[idx],p=$('problem');
@@ -200,8 +259,10 @@ function select(i){
    const page=first+k;
    return `<div class="sheet"><img src="./statement/page-${String(page).padStart(2,'0')}.png" width="1464" height="2364" alt="${t.title} · 原卷第 ${page} 页" decoding="async">${(sampleHeadings[page]||[]).map(([y,j,side])=>copyButton(j,side,y)).join('')}</div>`;
  }).join('')}</div><section id="examples">`+
- t.samples.map(([a,b],j)=>`<h3>样例 ${j+1}</h3><div class="line">输入${copyButton(j,0)}</div><pre>${esc(a)}</pre><div class="line">输出${copyButton(j,1)}</div><pre>${esc(b)}</pre>`).join('')+
- (idx===4?'<p class="hint">原卷中的样例 2–7 仅列出文件名，未附输入输出。</p>':'')+'</section>';
+ `<div class="line sampleTitle"><strong>样例 · ${t.samples.length} 组</strong><a href="${archiveURL}" download>下载全部样例 ZIP ↗</a></div>`+
+ t.samples.map((pair,j)=>`<section class="example"><div class="line"><h3>样例 ${j+1}</h3><button class="runOne" data-run="${j}" ${readonly||active||!prepared?'disabled':''}>▷ 运行此样例</button></div>`+
+ pair.map((value,side)=>`<div class="line">${side?'输出':'输入'}${copyButton(j,side)}</div>${preview(value)}`).join('')+'</section>').join('')+'</section>';
+ p.querySelectorAll('.runOne').forEach(b=>b.onclick=()=>run(true,Number(b.dataset.run)));
  const jump=$('toSamples');
  jump.onclick=()=>{p.scrollTop=jump.dataset.back?0:$('examples').offsetTop-jump.parentElement.offsetHeight};
  p.onscroll=()=>{
@@ -209,7 +270,7 @@ function select(i){
    jump.dataset.back=back?'1':'';
    jump.textContent=back?'题面 ↑':'样例 ↓';
  };
- p.querySelectorAll('.copySample').forEach(button=>button.onclick=()=>copyText(button,t.samples[button.dataset.sample][button.dataset.side]));
+ p.querySelectorAll('.copySample').forEach(button=>button.onclick=()=>copySample(button,t.samples[button.dataset.sample][button.dataset.side]));
  p.scrollTop=0;
  mount(get('draft.'+key(),initial));
  const last=state.log.find(x=>x.idx===idx);
@@ -273,7 +334,7 @@ async function copyText(button,text){
 $('copy').onclick=()=>copyText($('copy'),draft);
 $('output').onclick=e=>{
  const b=e.target.closest('.copyRun');
- if(b)copyText(b,b.parentElement.nextElementSibling.textContent);
+ if(b)copyText(b,runOutputs.get(idx)[b.dataset.result]);
 };
 $('upload').onclick=()=>$('file').click();
 $('file').onchange=async()=>{
@@ -337,7 +398,7 @@ function record(job,x){
  }
  message(job,report(row));
 }
-async function run(sample){
+async function run(sample,only=null){
  tick();
  if(readonly||active||!prepared)return;
  const code=draft;
@@ -357,13 +418,25 @@ async function run(sample){
   }
   const artifact=cache.artifact;
   if(sample){
-   let output='';
-   for(const [j,[input,ans]] of t.samples.entries()){
-     stage(job,'运行样例 '+(j+1)+' / '+t.samples.length,100*j/t.samples.length);
-     const r=await worker(job,{q,i:0,artifact,limit,input:input+'\n',ans});
-     output+='<div class="line"><b class="'+(r.verdict==='AC'?'good':'error')+'">样例 '+(j+1)+' · '+r.verdict+' · '+r.ms+' ms</b>'+(r.output?'<button class="copySample copyRun">复制输出</button>':'')+'</div><pre>'+esc(r.output||'（无输出）')+'</pre>';
+   const indices=only==null?t.samples.map((_,i)=>i):[only];
+   const results=[];
+   runOutputs.set(job.idx,results);
+   let output='',passed=0;
+   for(const [n,j] of indices.entries()){
+     const pair=t.samples[j];
+     if(typeof pair[0]!=='string'){
+       stage(job,'正在加载样例 '+(j+1)+' 的完整数据',100*n/indices.length);
+     }
+     const stop=new Promise((_,reject)=>{job.cancel=()=>reject(Error('已取消，本次不计分。'))});
+     const input=await Promise.race([readSample(pair[0]),stop]);
+     const ans=await Promise.race([readSample(pair[1]),stop]);
+     stage(job,'运行样例 '+(j+1)+' · '+(n+1)+' / '+indices.length,100*n/indices.length);
+     const r=await worker(job,{q,i:0,artifact,limit,input,ans});
+     results[j]=r.output||'';
+     if(r.verdict==='AC')passed++;
+     output+=`<div class="line"><b class="${r.verdict==='AC'?'good':'error'}">样例 ${j+1} · ${r.verdict} · ${r.ms} ms</b>${r.output?`<button class="copySample copyRun" data-result="${j}">复制完整输出</button>`:''}</div>${preview(r.output||'（无输出）')}`;
    }
-   message(job,output);return;
+   message(job,`<p class="runTotal">样例通过 ${passed} / ${indices.length} · 按完整输出评测</p>`+output);return;
   }
   const count=t.groups.reduce((s,[n])=>s+n,0);
   let total=0,i=0,ms=0,rows=[];

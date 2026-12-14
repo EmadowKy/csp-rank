@@ -69,7 +69,14 @@ async function load(q,i,base){
  const stream=new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'));
  const raw=await new Response(stream).arrayBuffer();
  const n=new DataView(raw).getUint32(0,true);
- return [new Uint8Array(raw,4,n),dec.decode(new Uint8Array(raw,4+n))];
+ const input=new Uint8Array(raw,4,n);
+ // The original PDF uses small caps. Match the literal tokens in the sample archive.
+ if(q===3){
+   const text=dec.decode(input).replace(/nan|0x[0-9a-f]{4}/g,s=>s==='nan'?'NAN':'0x'+s.slice(2).toUpperCase());
+   input.set(enc.encode(text));
+ }
+ if(q===4)for(let j=0;j<n;j++)if(input[j]===97||input[j]===98)input[j]-=32;
+ return [input,dec.decode(new Uint8Array(raw,4+n))];
 }
 onmessage=async({data:d})=>{
  try{
@@ -94,6 +101,6 @@ onmessage=async({data:d})=>{
   const ms=Math.ceil(performance.now()-start);
   postMessage({ended:true});
   const verdict=ms>d.limit?'TLE':res.exitCode!==0?'RE':check(d.q,res.stdout,ans)?'AC':'WA';
-  postMessage({verdict,ms,output:d.i===0?res.stdout.slice(0,3000):undefined});
+  postMessage({verdict,ms,output:d.i===0?res.stdout:undefined});
  }catch(e){postMessage({error:String(e.message||e).slice(0,350)})}
 };
