@@ -117,7 +117,9 @@ const score=s=>s.best.reduce((a,b)=>a+(b??0),0);
 const key=()=>state.id+'.'+idx;
 const current=()=>state&&get('current',null)===state.id;
 function persist(){if(!readonly)save('s'+state.id,state)}
-function modal(title,html){
+function modal(title,html,wide=false){
+ $('modal').classList.toggle('wide',wide);
+ $('content').scrollTop=0;
  $('caption').textContent=title;
  $('content').innerHTML=html;
  if(!$('modal').open)$('modal').showModal();
@@ -273,7 +275,7 @@ function select(i){
  p.querySelectorAll('.copySample').forEach(button=>button.onclick=()=>copySample(button,t.samples[button.dataset.sample][button.dataset.side]));
  p.scrollTop=0;
  mount(get('draft.'+key(),initial));
- const last=state.log.find(x=>x.idx===idx);
+ const last=state.latest?.[idx]||state.log.find(x=>x.idx===idx);
  $('output').innerHTML=outputs[idx]||(last?report(last):'<b>评测结果</b><p class="hint">先运行样例检查输入输出，再提交隐藏测试。每题保留最高分。</p>');
 }
 $('nav').onclick=e=>{const b=e.target.closest('button');if(b&&+b.dataset.id!==idx)select(+b.dataset.id)};
@@ -309,14 +311,6 @@ $('history').onclick=()=>{
  modal('历史场次',sessions.map(s=>`<div class="caseRow"><span>${date(s.id)}<br>${esc(s.name)} · 时限 × ${s.factor}</span><span class="stretch"></span><b>${score(s)} 分</b><button data-view="${s.id}" ${active?'disabled':''}>${s.end||s.due<=Date.now()?'回看':'继续'}</button></div>`).join('')||'<p>暂无历史场次。</p>');
  document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{$('modal').close();openSession(get('s'+b.dataset.view,null))});
 };
-$('log').onclick=()=>{
- const logs=state.log.filter(x=>x.idx===idx);
- modal('T'+(idx+1)+' · 提交记录',logs.map((x,j)=>`<div class="caseRow">${date(x.at)}<span class="stretch"></span><b>${x.ce?'CE':x.score+' 分'}</b><button data-show="${j}">详情</button></div>`).join('')||'<p>暂无提交记录。</p>');
- document.querySelectorAll('[data-show]').forEach(b=>b.onclick=()=>{
-   const x=logs[b.dataset.show];
-   modal('提交详情',report(x)+(x.code?'<pre>'+esc(x.code)+'</pre>':''));
- });
-};
 async function copyText(button,text){
  const label=button.textContent;
  button.disabled=true;
@@ -348,11 +342,11 @@ $('file').onchange=async()=>{
  else{modal('替换当前草稿？','<p>导入将覆盖编辑器内容，已经提交的记录会保留。</p><button id="yes" class="primary">导入并替换</button>');$('yes').onclick=apply}
 };
 
-function report(x){
+function report(x,detail=false){
  if(x.ce)return '<strong class="error">CE · 编译失败</strong><pre>'+esc(x.ce)+'</pre>';
  return `<div class="result"><strong class="${x.score===100?'good':''}">${x.score} / 100 分</strong><span class="hint">${x.idx<3?'按点得分':'按组得分'} · 最慢 ${x.ms} ms</span></div>
  <div class="chips">${x.rows.map((r,i)=>`<span class="${r.v==='AC'?'ac':''}" title="第 ${r.at} 点 · ${r.ms} ms">${x.idx<3?'#'+(i+1):'组'+(i+1)} ${r.v} ${x.idx>=3?'+'+r.points:''}</span>`).join('')}</div>
- <p class="hint">${date(x.at)} · 时限 × ${state.factor} · ${x.idx>=3?'组内首次失败后跳过余点。':''}自编数据，仅供练习。</p>`;
+ <p class="hint">${detail?"":date(x.at)+" · 时限 × "+state.factor+" · "}${x.idx>=3?'组内首次失败后跳过余点。':''}自编数据，仅供练习。</p>`;
 }
 function message(job,html){
  outputs[job.idx]=html;
@@ -389,13 +383,10 @@ function worker(job,data){
  });
 }
 function record(job,x){
- const row={idx:job.idx,at:job.at,code:job.code,...x};
- state.log.unshift(row);
+ const row={idx:job.idx,at:job.at,...x};
+ (state.latest??={})[job.idx]=row;
  if(!x.ce)state.best[job.idx]=Math.max(state.best[job.idx]??0,x.score);
- if(!save('s'+state.id,state)){
-   for(const item of state.log.slice(15))delete item.code;
-   save('s'+state.id,state);
- }
+ save('s'+state.id,state);
  message(job,report(row));
 }
 async function run(sample,only=null){
@@ -405,12 +396,16 @@ async function run(sample,only=null){
  if(!code.trim()||new TextEncoder().encode(code).length>131072)return modal('检查源码','<p>请输入非空的 C++ 源码，大小不超过 128 KiB。</p>');
  const t=tasks[idx],job=active={idx,code,at:Date.now()},q=idx+1,limit=t.time*state.factor;
  nav();
+ const outcome={cases:[]};
  try{
+  stage(job,'正在保存代码',0);
+  await submissions.begin(job,sample,only);
   if(!cache||cache.code!==code||cache.q!==q){
     stage(job,'正在编译 C++17 代码',0);
     if(idx===job.idx)$('output').querySelector('progress').removeAttribute('value');
     const result=await worker(job,{code,q});
     if(result.ce){
+      outcome.ce=result.ce;
       if(sample)message(job,report(result));else record(job,result);
       return;
     }
@@ -432,10 +427,12 @@ async function run(sample,only=null){
      const ans=await Promise.race([readSample(pair[1]),stop]);
      stage(job,'运行样例 '+(j+1)+' · '+(n+1)+' / '+indices.length,100*n/indices.length);
      const r=await worker(job,{q,i:0,artifact,limit,input,ans});
+     outcome.cases.push({at:j+1,v:r.verdict,ms:r.ms});
      results[j]=r.output||'';
      if(r.verdict==='AC')passed++;
      output+=`<div class="line"><b class="${r.verdict==='AC'?'good':'error'}">样例 ${j+1} · ${r.verdict} · ${r.ms} ms</b>${r.output?`<button class="copySample copyRun" data-result="${j}">复制完整输出</button>`:''}</div>${preview(r.output||'（无输出）')}`;
    }
+   outcome.passed=passed;
    message(job,`<p class="runTotal">样例通过 ${passed} / ${indices.length} · 按完整输出评测</p>`+output);return;
   }
   const count=t.groups.reduce((s,[n])=>s+n,0);
@@ -447,16 +444,24 @@ async function run(sample,only=null){
      i++;
      stage(job,'T'+q+' · '+(q>=4?'第 '+(g+1)+' 组 · ':'')+'测试点 '+i+' / '+count+'　已得 '+total+' 分',100*(i-1)/count);
      r=await worker(job,{q,i,artifact,limit});
+     outcome.cases.push({at:i,group:q>=4?g+1:null,v:r.verdict,ms:r.ms});
      ms=Math.max(ms,r.ms);
      if(r.verdict!=='AC')break;
    }
+   for(let skipped=i+1;skipped<=begin+size;skipped++)outcome.cases.push({at:skipped,group:g+1,v:'跳过'});
    const got=r.verdict==='AC'?points:0;
    rows.push({at:i,ms:r.ms,v:r.verdict,points:got});total+=got;i=begin+size;
   }
+  Object.assign(outcome,{score:total,rows,ms});
   record(job,{score:total,rows,ms});
- }catch(e){message(job,'<b class="error">'+esc(e.message)+'</b><p>本次未计分，草稿已保留。</p>')}
+ }catch(e){
+   outcome.failure=e.message||'评测未完成';
+   outcome.cancelled=outcome.failure.startsWith('已取消');
+   message(job,'<b class="error">'+esc(e.message)+'</b><p>本次未计分，草稿已保留。</p>')}
  finally{
+   if(job.entry)await submissions.finish(job,outcome);
    active=null;nav();tick();
+   $('runList')?.dispatchEvent(new Event('runsChanged'));
    if(readonly)summary();
  }
 }
