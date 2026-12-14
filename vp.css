@@ -185,3 +185,17 @@ pre{margin:5px 0 10px;white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
 #stackRemaining{font-size:13px}
 #stackRemaining.error,#output p.error{color:#ae3c26}
 @media(max-width:480px){.toolbar .pill{display:none}.toolbar{gap:6px}.toolbar h3{font-size:13px}}
+
+.groups{margin:9px 0}
+.groupResult{border-top:1px solid var(--line);padding:9px 0}
+.groupHead{display:flex;align-items:center;gap:12px;font-size:13px}
+.groupHead span{font-size:12px;color:var(--mute)}
+.groupHead b:last-child{margin-left:auto}
+.pointTiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(64px,1fr));gap:5px;margin-top:7px}
+.tile{display:grid;place-items:center;padding:5px 2px;border-radius:6px;font:12px/1.4 Consolas,monospace;text-align:center;overflow-wrap:anywhere}
+.tile b{font-weight:600}
+.tile small{color:inherit;font-size:11px;font-weight:400}
+.tile.passed{color:#066953;background:#def7ee}
+.tile.failed{color:#99341c;background:#ffede7}
+.tile.skipped{color:#646982;background:#f1f2f8}
+@media(max-width:540px){.groupHead{gap:6px}.pointTiles{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.tile{font-size:11px}.tile small{font-size:10px}}

@@ -127,7 +127,7 @@ function modal(title,html,wide=false){
 $('close').onclick=()=>$('modal').close();
 $('guide').onclick=()=>modal('本场评测说明',`
  <p>4 小时内可多次提交，每题取最高分。只有点击“提交评测”才计分。时间到后锁定编辑，截止前提交且仍在运行的评测可完成，请保留页面。</p>
- <p>题面为第 44 次认证原卷，测试点为自行编制。前三题逐点给分，后两题按子任务捆绑计分。组内出现错误时跳过该组剩余点。整数按空白分隔核对，第一题按绝对误差小于 10⁻⁶ 校验。</p>
+ <p>题面为第 44 次认证原卷，测试点为自行编制。前三题逐点给分，后两题按子任务捆绑计分。每组跑完全部测试点，组内全对才得分。整数按空白分隔核对，第一题按绝对误差小于 10⁻⁶ 校验。</p>
  <p>使用 Clang 22、C++17、-O2 和 wasm32-wasi。支持常用标准头文件及模拟的 bits/stdc++.h。指针与 long 为 32 位，部分 GNU 扩展及系统接口不可用。内存按线性内存上限限制，栈和运行速度与正式环境有差异。</p>
  <p>每题的数据栈默认 64 MiB。可在编辑器上方调整，它和全局变量、堆共用题目内存。递归另受浏览器调用栈限制，调大数据栈无法解决深递归。</p>
 
@@ -308,6 +308,7 @@ function select(i){
  p.querySelectorAll('.copySample').forEach(button=>button.onclick=()=>copySample(button,t.samples[button.dataset.sample][button.dataset.side]));
  p.scrollTop=0;
  mount(get('draft.'+key(),initial));
+ $('output').scrollTop=0;
  const last=state.latest?.[idx]||state.log.find(x=>x.idx===idx);
  $('output').innerHTML=outputs[idx]||(last?report(last):'<b>评测结果</b><p class="hint">先运行样例检查输入输出，再提交隐藏测试。每题保留最高分。</p>');
 }
@@ -380,18 +381,38 @@ function stackNote(rows){
  if(rows.some(r=>r.v==='MLE'))return '<p class="hint">请检查数组越界、内存用量和数据栈大小。大局部数组可以改用 vector。</p>';
  return '';
 }
+function pointTiles(cases){
+ return '<div class="pointTiles">'+cases.map(c=>{
+   const cls=c.v==='AC'?'passed':c.v==='跳过'?'skipped':'failed';
+   return `<span class="tile ${cls}"><b>#${c.at} ${esc(c.v)}</b><small>${c.ms==null?'—':c.ms+' ms'}</small></span>`;
+ }).join('')+'</div>';
+}
+function groupReport(x){
+ return '<div class="groups">'+x.rows.map((row,i)=>{
+   const points=x.cases.filter(c=>c.group===i+1);
+   const passed=points.filter(c=>c.v==='AC').length;
+   const skipped=points.filter(c=>c.v==='跳过').length;
+   const [size,value]=tasks[x.idx].groups[i];
+   return `<section class="groupResult"><div class="groupHead"><b>第 ${i+1} 组</b><span>${passed} / ${size} 通过${skipped?' · '+skipped+' 跳过':''}</span><b class="${row.points?'good':'hint'}">${row.points} / ${value} 分</b></div>${pointTiles(points)}</section>`;
+ }).join('')+'</div>';
+}
 function report(x,detail=false){
  if(x.ce)return '<strong class="error">CE · 编译失败</strong><pre>'+esc(x.ce)+'</pre>';
- return `<div class="result"><strong class="${x.score===100?'good':''}">${x.score} / 100 分</strong><span class="hint">${x.idx<3?'按点得分':'按组得分'} · 最慢 ${x.ms} ms</span></div>
- <div class="chips">${x.rows.map((r,i)=>`<span class="${r.v==='AC'?'ac':''}" title="第 ${r.at} 点 · ${r.ms} ms">${x.idx<3?'#'+(i+1):'组'+(i+1)} ${r.v} ${x.idx>=3?'+'+r.points:''}</span>`).join('')}</div>
- ${stackNote(x.rows)}<p class="hint">${detail?"":date(x.at)+" · 时限 × "+state.factor+" · "}${x.idx>=3?'组内首次失败后跳过余点。':''}自编数据，仅供练习。</p>`;
+ const grouped=x.idx>=3&&x.cases?.length;
+ const points=grouped?x.cases:x.rows;
+ const passed=points.filter(c=>c.v==='AC').length;
+ const totals=grouped?` · ${passed} / ${points.length} 点通过`:'';
+ const summary=grouped?groupReport(x):`<div class="chips">${x.rows.map((r,i)=>`<span class="${r.v==='AC'?'ac':''}" title="第 ${r.at} 点 · ${r.ms} ms">${x.idx<3?'#'+(i+1):'组'+(i+1)} ${esc(r.v)} ${x.idx>=3?'+'+r.points:''}</span>`).join('')}</div>`;
+ const info=x.idx<3?'':!grouped?'旧记录仅保留了分组结果。':points.some(c=>c.v==='跳过')?'旧记录中的“跳过”表示当时未运行。':'组内全对才得分。';
+ return `<div class="result"><strong class="${x.score===100?'good':''}">${x.score} / 100 分</strong><span class="hint">${x.idx<3?'按点得分':'按组得分'}${totals} · 最慢 ${x.ms} ms</span></div>
+ ${stackNote(points)}${summary}<p class="hint">${detail?"":date(x.at)+" · 时限 × "+state.factor+" · "}${info}自编数据，仅供练习。</p>`;
 }
 function message(job,html){
  outputs[job.idx]=html;
- if(idx===job.idx)$('output').innerHTML=html;
+ if(idx===job.idx){$('output').innerHTML=html;$('output').scrollTop=0}
 }
-function stage(job,title,percent){
- message(job,'<b>'+esc(title)+'</b><progress max="100" value="'+percent+'"></progress><p class="hint">请保持页面在前台。下载、编译时间不计入单点用时。</p>');
+function stage(job,title,percent,extra=''){
+ message(job,'<b>'+esc(title)+'</b><progress max="100" value="'+percent+'"></progress><p class="hint">请保持页面在前台。下载、编译时间不计入单点用时。</p>'+extra);
 }
 function worker(job,data){
  return new Promise((resolve,reject)=>{
@@ -476,22 +497,25 @@ async function run(sample,only=null){
   const count=t.groups.reduce((s,[n])=>s+n,0);
   let total=0,i=0,ms=0,rows=[];
   for(const [g,[size,points]] of t.groups.entries()){
-   const begin=i;
-   let r;
+   const group=[];
    for(let j=1;j<=size;j++){
      i++;
-     stage(job,'T'+q+' · '+(q>=4?'第 '+(g+1)+' 组 · ':'')+'测试点 '+i+' / '+count+'　已得 '+total+' 分',100*(i-1)/count);
-     r=await worker(job,{q,i,artifact,limit});
-     outcome.cases.push({at:i,group:q>=4?g+1:null,v:r.verdict,ms:r.ms});
+     const live=q>=4&&group.length?pointTiles(group):'';
+     stage(job,'T'+q+' · '+(q>=4?'第 '+(g+1)+' 组 · ':'')+'测试点 '+i+' / '+count+'　已得 '+total+' 分',100*(i-1)/count,live);
+     const r=await worker(job,{q,i,artifact,limit});
+     const point={at:i,group:q>=4?g+1:null,v:r.verdict,ms:r.ms};
+     group.push(point);outcome.cases.push(point);
      ms=Math.max(ms,r.ms);
-     if(r.verdict!=='AC')break;
    }
-   for(let skipped=i+1;skipped<=begin+size;skipped++)outcome.cases.push({at:skipped,group:g+1,v:'跳过'});
-   const got=r.verdict==='AC'?points:0;
-   rows.push({at:i,ms:r.ms,v:r.verdict,points:got});total+=got;i=begin+size;
+   // Keep the first failure as the group verdict even if later tests pass.
+   const failed=group.find(c=>c.v!=='AC');
+   const representative=failed||group[group.length-1];
+   const got=failed?0:points;
+   rows.push({at:representative.at,ms:representative.ms,v:representative.v,points:got});
+   total+=got;
   }
   Object.assign(outcome,{score:total,rows,ms});
-  record(job,{score:total,rows,ms});
+  record(job,outcome);
  }catch(e){
    outcome.failure=e.message||'评测未完成';
    outcome.cancelled=outcome.failure.startsWith('已取消');
