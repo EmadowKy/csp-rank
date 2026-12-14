@@ -125,7 +125,7 @@ function modal(title,html){
 $('close').onclick=()=>$('modal').close();
 $('guide').onclick=()=>modal('本场评测说明',`
  <p>4 小时内可多次提交，每题取最高分。只有点击“提交评测”才计分。时间到后锁定编辑，截止前提交且仍在运行的评测可完成，请保留页面。</p>
- <p>题面根据第 44 次认证整理，测试点为自行编制。前三题逐点给分，后两题按子任务捆绑计分。组内出现错误时跳过该组剩余点。整数按空白分隔核对，第一题按绝对误差小于 10⁻⁶ 校验。</p>
+ <p>题面为第 44 次认证原卷，测试点为自行编制。前三题逐点给分，后两题按子任务捆绑计分。组内出现错误时跳过该组剩余点。整数按空白分隔核对，第一题按绝对误差小于 10⁻⁶ 校验。</p>
  <p>使用 Clang 22、C++17、-O2 和 wasm32-wasi。支持常用标准头文件及模拟的 bits/stdc++.h。指针与 long 为 32 位，部分 GNU 扩展及系统接口不可用。内存按线性内存上限限制，栈和运行速度与正式环境有差异。</p>
  <p>时限仅计算每点程序运行耗时。浏览器放宽模式按题面 8 倍计时，严格模式按 1 倍计时。请保持页面在前台，避免设备休眠。模拟排名按高于你的成绩人数加一计算。</p>
  <p>AC 正确 · WA 答案错误 · CE 编译失败 · TLE 超时 · RE 运行错误 · MLE 内存异常 · OLE 输出过多。代码在浏览器内运行，测试包仅做防误看处理。建议只运行自己信任的代码。</p>`);
@@ -179,9 +179,17 @@ function select(i){
  const t=tasks[idx],p=$('problem');
  if(!readonly){state.last=i;persist()}
  nav();
- p.innerHTML=`<h2>T${idx+1} &nbsp;${t.title}</h2><div class="meta"><span>${t.time/1000} s / 点</span><span>${t.mem} MB</span><span>100 分</span><span>${t.groups.reduce((s,x)=>s+x[0],0)} 个测试点</span></div>${t.body}
- <h3>输入与输出</h3><p>${t.io}</p><h3>数据范围与评分</h3><p>${t.rules}</p>`+
- t.samples.map(([a,b],j)=>`<h3>样例 ${j+1}</h3><small>输入</small><pre>${esc(a)}</pre><small>输出</small><pre>${esc(b)}</pre>`).join('');
+ const [first,lastPage]=t.pages;
+ const pdf='./statement/CSP44.pdf#page='+first;
+ p.innerHTML=`<div class="paperBar"><h2>T${idx+1}　${t.title}</h2>
+ <button class="plain" id="toSamples">样例 ↓</button><a target="_blank" rel="noopener" href="${pdf}">原卷 PDF ↗</a></div>
+ <div class="paperPages">${Array.from({length:lastPage-first+1},(_,k)=>{
+   const page=first+k;
+   return `<div class="sheet"><img src="./statement/page-${String(page).padStart(2,'0')}.png" width="1464" height="2364" alt="${t.title} · 原卷第 ${page} 页" decoding="async"></div>`;
+ }).join('')}</div><section id="examples">`+
+ t.samples.map(([a,b],j)=>`<h3>样例 ${j+1}</h3><small>输入</small><pre>${esc(a)}</pre><small>输出</small><pre>${esc(b)}</pre>`).join('')+
+ (idx===4?'<p class="hint">原卷中的样例 2–7 仅列出文件名，未附输入输出。</p>':'')+'</section>';
+ $('toSamples').onclick=()=>{p.scrollTop=$('examples').offsetTop-$('toSamples').parentElement.offsetHeight};
  p.scrollTop=0;
  mount(get('draft.'+key(),initial));
  const last=state.log.find(x=>x.idx===idx);

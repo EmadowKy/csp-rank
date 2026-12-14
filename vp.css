@@ -53,17 +53,17 @@ button.primary:enabled:hover{background:#4834be;color:white}
 #nav span.done,.good{color:var(--green)}
 .panes{display:grid;grid-template-columns:minmax(0,45fr) minmax(0,55fr);gap:16px;align-items:start}
 #problem,#workbench{height:max(570px,calc(100dvh - 260px));overflow:auto;scrollbar-width:thin}
-#problem{padding:24px 27px;font-size:15px;line-height:1.85;color:#353b50}
-#problem h2{color:var(--ink);font-size:22px}
-#problem h3{margin:23px 0 8px;font-size:16px;color:var(--ink);display:flex;align-items:center;gap:8px}
-#problem h3:before{content:"";width:3px;height:16px;background:var(--violet);border-radius:2px}
-#problem h4{margin-top:14px}
-#problem p{margin-bottom:10px;text-align:justify}
-#problem ul,#problem ol{padding-left:22px}
-#problem summary{color:var(--violet);font-size:13px}
-.formula,pre{border-radius:8px;background:#f5f6fb;padding:12px 14px;overflow-wrap:anywhere}
-.formula{margin:12px 0;text-align:center;font-family:Cambria,serif;font-size:16px}
-.meta{display:flex;gap:16px;color:var(--mute);font-size:13px;flex-wrap:wrap;margin:4px 0 18px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+#problem{position:relative;font-size:15px;line-height:1.75;color:#353b50}
+.paperBar{display:flex;align-items:center;gap:14px;position:sticky;top:0;background:white;z-index:2;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;color:var(--violet)}
+.paperBar h2{margin-right:auto;color:var(--ink);font-size:16px}
+.paperBar a{color:inherit;white-space:nowrap}
+.sheet{position:relative}
+.sheet img{display:block;width:100%;height:auto}
+.sheet+.sheet,#examples{border-top:8px solid var(--bg)}
+#examples{padding:14px 18px 24px}
+#examples h3{margin-bottom:6px;font-size:16px}
+#examples pre+ h3{margin-top:22px}
+pre{border-radius:8px;background:#f5f6fb;padding:12px 14px;overflow-wrap:anywhere}
 pre{margin:5px 0 10px;white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
 #workbench{display:flex;flex-direction:column;overflow:hidden}
 .toolbar,.buttons{padding:13px 18px;flex:none;font-size:13px}
@@ -89,7 +89,7 @@ pre{margin:5px 0 10px;white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
 .caseRow{border-bottom:1px solid var(--line);padding:13px 1px;font-size:13px}
 .caseRow button{color:var(--violet)}
 #content .primary{margin-top:16px;width:100%}
-@media(max-width:1060px){#nav button{padding:10px;gap:5px;font-size:13px}.panes{gap:10px}#problem{padding:18px}#saved{display:none}}
+@media(max-width:1060px){#nav button{padding:10px;gap:5px;font-size:13px}.panes{gap:10px}#saved{display:none}}
 @media(max-width:860px){
 .intro,.panes{grid-template-columns:1fr}
 #nav button{flex-wrap:wrap;justify-content:center;padding:9px 3px;font-size:12px}
@@ -115,7 +115,7 @@ pre{margin:5px 0 10px;white-space:pre-wrap;font:13px/1.55 Consolas,monospace}
 .timing strong{font-size:18px}
 .timing{gap:5px}
 .total{padding-left:8px}
-#problem{font-size:14px}
+#problem{font-size:14px}.paperBar{gap:10px;padding:10px}.paperBar h2{font-size:14px}
 #session{margin-top:9px}
 #nav{margin:9px 0}
 }
