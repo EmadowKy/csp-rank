@@ -24,7 +24,7 @@ const read = (k,d) => {try{return JSON.parse(localStorage.getItem('csp44.'+k))??
 const save = (k,v) => {try{localStorage.setItem('csp44.'+k,JSON.stringify(v))}catch{}};
 const star = new Set(read('stars',[])), schools = new Set();
 let recent=read('recent',[]), tab='person', solved=-1, page=1, data=[], schoolList=[], results=[], updated=0;
-let sort='total', dir=-1, busy=false, options=[], focusIndex=-1;
+let sort='total', dir=-1, options=[], focusIndex=-1;
 const normalize = s=>s.normalize("NFKC").toLowerCase().replace(/\s/g,'');
 const aliases = {'南京航空航天大学':'南航 nuaa','清华大学':'thu','北京大学':'北大 pku','南京大学':'南大 nju','南京理工大学':'南理工 njust','东南大学':'东大 seu','西安电子科技大学':'西电 xdu','浙江大学':'浙大 zju','华中科技大学':'华科 hust','中国科学技术大学':'中科大 ustc','上海交通大学':'上交 sjtu','北京航空航天大学':'北航 buaa','哈尔滨工业大学':'哈工大 hit','电子科技大学':'成电 uestc'};
 const schoolKey=s=>normalize(s+' '+(aliases[s]||''));
@@ -50,81 +50,35 @@ function receive(d){
   schoolTags();
   display(false);
 }
-function showStatus(failed=false){
-  const dt=new Date(updated*1000), stamp=dt.toLocaleString('zh-CN',{hour12:false});
-  $('stamp').textContent=updated?'同步于 '+stamp:'尚未同步';
-  $('notice').hidden=!failed;
-  $('notice').textContent=updated?'暂时无法更新原榜，正在显示 '+stamp+' 的数据。':'暂时无法连接原榜，请稍后点击刷新。';
-  $('status').classList.toggle('warn',failed);
-  $('status').textContent=failed?'更新失败':updated?dt.toLocaleTimeString('zh-CN',{hour12:false})+' 已更新':'正在连接';
-  if(!updated&&failed)$('empty').textContent='暂无可用数据，请重试刷新。';
-}
-const source='https://csp.rank.thusaac.com';
-// Public access code for the 44th CSP leaderboard.
-const publicCode='CSP44-261213';
-let lastAttempt=0;
-async function getJSON(path){
-  const controller=new AbortController();
-  const timeout=setTimeout(()=>controller.abort(),25000);
+// The archived array order defines global and school ranks, including ties.
+async function loadArchive(){
+  $('sync').hidden=true;
+  $('notice').hidden=true;
+  $('status').classList.remove('warn');
+  $('status').textContent='正在读取留档';
+  $('empty').textContent='正在读取最终成绩…';
   try{
-    const res=await fetch(source+'/api/'+path,{
-      cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',
-      redirect:'error',signal:controller.signal
+    const response=await fetch('./archive/csp44-final.json',{
+      credentials:'omit',redirect:'error',integrity:'sha256-pdZTEylBMiIJWUaMn7XTykVdz1v7QI5KxOIKhcN6IYk='
     });
-    if(!res.ok)throw new Error('source');
-    return await res.json();
-  }finally{clearTimeout(timeout)}
-}
-async function request(){
-  const config=await getJSON('config');
-  if(!config.title?.includes('44')||config.ranklist?.problems?.length!==5||config.origins?.[0]?.id!==0)
-    throw new Error('event');
-  const query=new URLSearchParams({size:-1,page:-1,origin:0,password:publicCode});
-  const raw=await getJSON('ranklist?'+query);
-  if(!raw.data?.length)throw new Error('empty');
-  if(!Array.isArray(raw.data)||raw.data.length!==raw.total)throw new Error('partial');
-  const encoder=new TextEncoder();
-  const rows=await Promise.all(raw.data.map(async item=>{
-    const scores=problemKeys.map((_,i)=>item.details?.[i]?.score??null);
-    if(!Number.isInteger(item.total_score)||item.total_score<0||item.total_score>500||
-       typeof item.username!=='string'||scores.some(v=>v!==null&&(!Number.isInteger(v)||v<0||v>100)))
-      throw new Error('partial');
-    const digest=await crypto.subtle.digest('SHA-256',encoder.encode('csp44|'+item.username));
-    const id=Array.from(new Uint8Array(digest,0,12),n=>n.toString(16).padStart(2,'0')).join('');
-    return [id,String(item.realname||'未填写'),String(item.school||'未填写'),item.total_score,...scores];
-  }));
-  if(new Set(rows.map(r=>r[0])).size!==rows.length)throw new Error('partial');
-  return {time:Math.floor(Date.now()/1000),rows};
-}
-async function sync(force=false){
-  if(busy||(!force&&Date.now()-lastAttempt<55000))return;
-  lastAttempt=Date.now();
-  busy=$('sync').disabled=true;
-  $('status').textContent='同步中…';
-  if(!updated)$('empty').textContent='正在同步榜单…';
-  try{
-    receive(await request());
-    showStatus();
-  }catch(e){
-    showStatus(true);
-    if(!updated){
-      const reason={
-        empty:'原榜暂未返回成绩，请稍后刷新或查看原榜是否仍开放。',
-        event:'原站当前未提供第 44 次认证榜单。',
-        partial:'榜单数据不完整，请稍后刷新。'
-      }[e.message];
-      if(reason)$('notice').textContent=reason;
-    }
-  }finally{
-    busy=$('sync').disabled=false;
+    if(!response.ok)throw Error('archive');
+    const d=await response.json();
+    if(d.event!=='CSP44'||d.rows?.length!==7906||d.count!==d.rows.length||
+       new Set(d.rows.map(r=>r[0])).size!==d.count||
+       new Set(d.rows.map(r=>r[2])).size!==d.schools)throw Error('incomplete');
+    receive(d);
+    $('stamp').textContent='留档时间 '+d.capturedAt.slice(0,19).replace('T',' ')+'（北京时间）';
+    $('status').textContent='最终成绩 · 已留档';
+  }catch{
+    $('status').classList.add('warn');
+    $('status').textContent='留档加载失败';
+    $('sync').hidden=false;
+    $('notice').hidden=false;
+    $('notice').textContent='未能读取或校验本次认证的成绩留档，请点击重试。';
+    $('empty').textContent='暂无可用数据';
   }
 }
-$('auto').checked=read('auto',true);
-$('auto').onchange=()=>{save('auto',$('auto').checked);if($('auto').checked)sync()};
-$('sync').onclick=()=>sync(true);
-function tick(){if(!document.hidden&&$('auto').checked)sync()}
-setInterval(tick,60000);
-document.addEventListener('visibilitychange',tick);
+$('sync').onclick=loadArchive;
 function schoolTags(){
   $('selected').innerHTML=[...schools].map(s=>`<button data-school="${escapeHTML(s)}" title="取消选择">${escapeHTML(s)}${icon('x')}</button>`).join('');
   const shortcuts=recent.filter(s=>!schools.has(s)&&schoolList.some(([n])=>n===s)).slice(0,2);
@@ -391,10 +345,10 @@ function compareVP(){
   box.innerHTML='<strong>VP · '+escapeHTML(s.name)+'　'+total+' / 500</strong>'+
     (data.length?'<span>模拟全榜第 <b>'+position(data)+'</b> 名</span>'+
     (s.school?same.length?'<span>'+escapeHTML(s.school)+' 第 <b>'+position(same)+'</b> 名</span>':'<span>未匹配到该校</span>':'')+
-    '<small>同分并列，仅与原榜比较</small>':'<small>等待原榜数据后计算模拟名次</small>')+
+    '<small>同分并列，与最终成绩留档比较</small>':'<small>正在读取留档并计算模拟名次</small>')+
     '<a href="./vp.html">返回 VP ↗</a>';
 }
 window.addEventListener('storage',compareVP);
 display();
 compareVP();
-sync();
+loadArchive();

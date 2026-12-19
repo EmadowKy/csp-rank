@@ -4,7 +4,7 @@ body,h1,h2,p{margin:0}
 button,input,select{font:inherit;color:inherit;min-width:0}
 button,select,summary,label:has(input[type=checkbox]){cursor:pointer}
 button,input{border:0;background:none;padding:0}
-button,.plain,.line,.field,.brand,.actions,.top,.toggle,.sideHead,h2,.check,nav,.tools,.searchbar,.overview,#legend,#legend span,#summary,.pages,#pager,.jump,footer,.pair,summary,.problem,.presets{display:flex;align-items:center}
+button,.plain,.line,.field,.brand,.actions,.top,.sideHead,h2,.check,nav,.tools,.searchbar,.overview,#legend,#legend span,#summary,.pages,#pager,.jump,footer,.pair,summary,.problem,.presets{display:flex;align-items:center}
 button{justify-content:center;gap:7px;white-space:nowrap;transition:color .14s,background .14s,border-color .14s}
 button:disabled{cursor:default;opacity:.48}
 button:enabled:hover,.plain:hover,.schoolLink:hover{color:var(--violet)}
@@ -18,21 +18,12 @@ header{background:white;border-bottom:1px solid var(--line)}
 h1{font:700 21px/1.3 "Segoe UI","Microsoft YaHei",sans-serif;letter-spacing:-.45px}
 .brand span{margin-left:7px;padding-left:18px;border-left:1px solid #dcdee9;font-size:14px;color:#596079;font-weight:500}
 .actions{gap:21px;font-size:13px}
-.status,.toggle,.plain,footer,.check{color:#5d647d}
+.status,.plain,footer,.check{color:#5d647d}
 .status:before{content:"";display:inline-block;width:7px;height:7px;margin:0 8px 1px 0;border-radius:50%;background:#17b484;box-shadow:0 0 0 4px #e9faf4}
 .status.warn:before{background:#e99a41;box-shadow:0 0 0 4px #fff3d9}
-.toggle{gap:8px;position:relative}
-.toggle input{opacity:0;position:absolute}
-.toggle span{width:31px;padding:3px;background:#bfc4d4;border-radius:12px}
-.toggle input:focus-visible+span{outline:2px solid var(--violet);outline-offset:3px}
-.toggle span:before{content:"";display:block;width:12px;height:12px;background:white;border-radius:50%;transition:transform .15s}
-.toggle :checked+span{background:var(--violet)}
-.toggle :checked+span:before{transform:translateX(13px)}
 .outline,.field,.pair input,select,.jump input{border:1px solid #dfe2ee;border-radius:8px;background:white;height:36px;font-size:13px}
 .outline{padding:0 13px;font-weight:500;box-shadow:0 1px 2px #25235005}
 .outline:enabled:hover,.field:focus-within,.pair input:focus{border-color:#a99ff6;box-shadow:0 0 0 3px #5b49df0d}
-#sync:disabled svg{animation:spin 1s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
 main.wrap{display:grid;grid-template-columns:clamp(251px,20vw,293px) minmax(0,1fr);gap:20px;align-items:start;padding:24px 0 14px}
 #notice{grid-column:1/-1;color:var(--gold);background:#fff4db;padding:9px 14px;border-radius:8px}
 .card{background:white;border-radius:15px;border:1px solid var(--line);box-shadow:0 3px 12px #33335f04,0 1px 3px #33335f03}
@@ -229,7 +220,6 @@ dialog p{margin-top:14px;color:#565d74;line-height:1.8}
  .brand,.actions{width:100%}
  .brand span{display:inline;margin-left:auto;padding:0;border:none}
  .status{margin-right:auto;margin-left:4px}
- .toggle{gap:5px}
  .wrap{width:94%}
  main.wrap{padding-top:12px;gap:10px}
  .tools{margin:0 12px}
@@ -280,5 +270,5 @@ dialog p{margin-top:14px;color:#565d74;line-height:1.8}
 #comparison small{color:var(--mute)}
 @media(max-width:945px){.top .brand span{display:none}.actions{gap:10px}}
 @media(max-width:710px){.top{flex-wrap:wrap;height:auto;padding:11px 0;gap:10px}.actions{width:100%;justify-content:space-between;gap:6px}.vpLink{padding:7px 10px}.top .brand span{display:inline;border:0;padding:0;margin-left:auto}.top .brand{width:100%}.status{margin-right:auto}}
-@media(max-width:410px){.actions{font-size:11px}.vpLink{padding:7px}.status:before{margin-right:4px}.toggle{gap:4px}.top .brand span{font-size:11px}}
+@media(max-width:410px){.actions{font-size:11px}.vpLink{padding:7px}.status:before{margin-right:4px}.top .brand span{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

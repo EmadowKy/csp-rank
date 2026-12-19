@@ -3,20 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src https://csp.rank.thusaac.com; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; style-src 'self' 'unsafe-inline'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CSP 排行榜 · 第 44 次 CCF CSP 认证</title>
-<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./board.css?v=44.3">
-<script defer src="./board.js?v=44.3"></script>
+<title>CSP 排行榜 · 第 44 次 CCF CSP 认证最终成绩</title>
+<link rel="icon" href="./mark.svg"><link rel="stylesheet" href="./board.css?v=44.final1">
+<script defer src="./board.js?v=44.final1"></script>
 </head>
 <body>
 <noscript>请启用 JavaScript 以加载排行榜。</noscript>
 <header><div class="wrap top">
   <div class="brand"><img src="./mark.svg" width="36" height="36" alt=""><h1>CSP 排行榜</h1><span>第 44 次 CCF CSP 认证</span></div>
   <div class="actions">
-    <span class="status" id="status" role="status">正在连接</span>
-    <label class="toggle"><input id="auto" type="checkbox" checked><span></span>自动刷新</label>
-    <button id="sync" class="outline" title="从原榜刷新"><i data-i="refresh"></i><span>刷新</span></button>
+    <span class="status" id="status" role="status">正在读取留档</span>
+    <button id="sync" class="outline" hidden aria-label="重试加载成绩留档" title="重试加载成绩留档"><i data-i="refresh"></i><span>重试</span></button>
     <a class="vpLink" href="./vp.html">▷　VP 模拟</a>
   </div>
 </div></header>
@@ -66,7 +65,7 @@
     <div class="overview"><div id="summary" aria-live="polite"></div>
     <div id="legend"><span>满分</span><span>部分得分</span><span>零分</span><span>无成绩</span></div></div>
     <div id="compactSort"><label for="sortBy">排序</label><select id="sortBy"></select><button id="reverse" aria-label="切换排序方向"></button></div>
-    <div class="scroll" id="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table><div id="empty">正在同步榜单…</div></div>
+    <div class="scroll" id="scroll"><table><thead id="head"></thead><tbody id="rows"></tbody></table><div id="empty">正在读取最终成绩…</div></div>
     <div class="pages">
       <label><select id="limit" aria-label="每页行数"><option value="20">20 条 / 页</option><option value="50">50 条 / 页</option><option value="100">100 条 / 页</option><option value="200">200 条 / 页</option></select></label>
       <div id="pager"></div>
@@ -82,6 +81,7 @@
 <p><b>全榜与校内排名</b>　全榜名次沿用原榜顺序，同分按原榜先后排列。校内名次按同一学校或单位在全榜出现的顺序计算。筛选和排序都不会改变这两列。</p>
 <p><b>学校榜</b>　基于当前筛选结果统计，默认按最高分、平均分、人数依次降序排列。点击学校名可查看该校符合条件的选手。平均分和中位数包含零分，除非勾选隐藏零分。</p>
 <p><b>分数</b>　“—”表示该题没有成绩。满分题数为恰好得到 100 分的题目数。直方图按 20 分分组，柱高按人数的平方根缩放，统计时不计入总分区间和隐藏零分条件。</p>
-<p><b>同步与关注</b>　页面可见时每分钟刷新。原榜不可用时保留最近数据。关注和最近使用的学校仅保存在当前浏览器。搜索可用空格组合条件，用逗号查找多位选手。</p>
+<p><b>成绩留档</b>　个人榜、学校榜和 VP 模拟排名均使用同一份赛后留档，共 7,906 人、234 个学校或单位。页面不再自动刷新。</p>
+<p><b>搜索与关注</b>　关注和最近使用的学校仅保存在当前浏览器。搜索可用空格组合条件，用逗号查找多位选手。</p>
 </dialog>
 </body></html>
